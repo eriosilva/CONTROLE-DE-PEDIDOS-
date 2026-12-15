@@ -1,0 +1,4721 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Ordens de Compra e Notas Fiscais</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --card: #ffffff;
+    --primary: #1B365D;
+    --accent: #2563eb;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --fat-bg: #dcfce7;
+    --fat-text: #166534;
+    --can-bg: #fee2e2;
+    --can-text: #991b1b;
+    --pen-bg: #fef3c7;
+    --pen-text: #92400e;
+    --ana-bg: #dbeafe;
+    --ana-text: #1e40af;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); margin: 0; padding: 24px; }
+  .container { max-width: 1260px; margin: 0 auto; }
+  .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 22px; color: var(--primary); }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--card); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+  .card .val { font-size: 20px; font-weight: 700; margin-top: 6px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  input, select, button, textarea { padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; }
+  input { flex: 1; min-width: 240px; }
+  button { cursor: pointer; font-weight: 500; transition: 0.15s; }
+  button:hover { background: #f8fafc; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: #26497a; }
+  .btn-success { background: #15803d; color: #fff; border-color: #15803d; }
+  .btn-success:hover { background: #166534; }
+  .table-wrap { background: var(--card); border-radius: 10px; border: 1px solid var(--border); overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  th { background: #f8fafc; color: var(--muted); font-size: 12px; text-transform: uppercase; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  tr.order-row { cursor: pointer; transition: background 0.12s; }
+  tr.order-row:hover { background: #f8fafc; }
+  tr.order-row.cancelled { opacity: 0.72; }
+  tr.order-row.duplicate { background: #fff1f2; }
+  .badge-dup { background: #fee2e2; color: #991b1b; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+  .toggle-icon { display: inline-block; width: 20px; font-weight: bold; color: var(--accent); transition: transform 0.2s; }
+  tr.order-row.open .toggle-icon { transform: rotate(90deg); }
+  .status-select { padding: 5px 10px; border-radius: 20px; font-weight: 600; font-size: 12px; border: none; cursor: pointer; }
+  .status-Faturado { background: var(--fat-bg); color: var(--fat-text); }
+  .status-Entregue { background: #e0f2fe; color: #0369a1; }
+  .status-Cancelado { background: var(--can-bg); color: var(--can-text); }
+  .status-Pendente { background: var(--pen-bg); color: var(--pen-text); }
+  .status-Em-análise { background: var(--ana-bg); color: var(--ana-text); }
+  tr.details-row { display: none; background: #f8fafc; }
+  tr.details-row.open { display: table-row; }
+  .items-box { padding: 12px 20px 16px 42px; }
+  .items-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .items-table th { background: #f1f5f9; font-size: 11px; padding: 8px 10px; }
+  .items-table td { padding: 7px 10px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 9999; align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; max-width: 780px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); }
+  .modal h2 { margin: 0 0 8px 0; font-size: 18px; color: var(--primary); }
+  .modal p { margin: 0 0 14px 0; font-size: 13px; color: var(--muted); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .form-grid label { display: flex; flex-direction: column; font-size: 12px; font-weight: 600; color: var(--text); gap: 4px; }
+  textarea { width: 100%; min-height: 150px; font-family: monospace; font-size: 12.5px; margin-bottom: 12px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+  .hint-box { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #334155; margin-bottom: 12px; }
+  .quick-item-bar { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .quick-item-title { font-size: 12px; font-weight: 700; color: #1B365D; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .quick-item-grid { display: grid; grid-template-columns: 82px 1.8fr 68px 82px 105px auto; gap: 6px; align-items: center; }
+  .quick-item-grid input, .quick-item-grid select { min-width: 0; width: 100%; padding: 7px 8px; font-size: 12.5px; }
+  @media (max-width: 720px) { .quick-item-grid { grid-template-columns: 1fr 1fr; } }
+
+  .sync-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 12.5px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .sync-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+  }
+  .sync-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #94a3b8;
+    display: inline-block;
+  }
+  .sync-dot.live { background: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,0.18); }
+  .sync-dot.local { background: #d97706; }
+  .sync-dot.error { background: #dc2626; }
+  .sync-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+</style>
+</head>
+<body>
+<div class="container">
+  
+  <div class="sync-bar" id="sync-bar">
+    <div class="sync-status">
+      <span class="sync-dot local" id="sync-dot"></span>
+      <span id="sync-status-text">Modo Local (salvo neste navegador) — configure o Tempo Real para sincronizar PC e celular</span>
+      <span id="sync-last-update" style="color:var(--muted);font-weight:400;"></span>
+    </div>
+    <div class="sync-actions">
+      <button type="button" id="btn-sync-now" style="padding:5px 10px;font-size:12px;background:#ecfdf5;color:#166534;border-color:#86efac;">Sincronizar Agora</button>
+      <button type="button" id="btn-open-sync-config" style="padding:5px 10px;font-size:12px;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">Configurar Tempo Real (Nuvem)</button>
+    </div>
+  </div>
+
+  <div class="header">
+    <h1>Controle de Ordens de Compra e Notas Fiscais</h1>
+    <div class="btn-group">
+      <button type="button" id="btn-open-modal" class="btn-success">+ Importar / Colar Pedido ou NF</button>
+      <button type="button" id="btn-standalone-romaneio" style="background:#7c3aed;color:#fff;border-color:#7c3aed;">+ Romaneio Avulso</button>
+      <button type="button" id="btn-quote" style="background:#b45309;color:#fff;border-color:#b45309;">+ Gerar Orçamento</button>
+      <button type="button" id="btn-clients" style="background:#0284c7;color:#fff;border-color:#0284c7;">Lista de Clientes</button>
+      <button type="button" id="btn-catalog" style="background:#4f46e5;color:#fff;border-color:#4f46e5;">Catálogo de Produtos</button>
+      <button type="button" id="btn-billing-report" style="background:#0f766e;color:#fff;border-color:#0f766e;">Relatório de Faturamento</button>
+      <button type="button" id="btn-new-month" style="background:#1d4ed8;color:#fff;border-color:#1d4ed8;">Novo Mês / Encerrar</button>
+      <button type="button" id="btn-export">Exportar Backup (.json)</button>
+      <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;">
+      <button type="button" id="btn-import-json" style="background:#0369a1;color:#fff;border-color:#0369a1;">Importar Backup (.json)</button>
+      <button type="button" id="btn-expand-all">Expandir Todos</button>
+      <button type="button" id="btn-collapse-all">Recolher Todos</button>
+      <button type="button" id="btn-reset" class="btn-primary">Restaurar Padrão</button>
+    </div>
+  </div>
+
+  <div class="summary-cards">
+    <div class="card"><div class="label">Cadastrados</div><div class="val" id="sum-qtd">0</div></div>
+    <div class="card"><div class="label">Faturados</div><div class="val" id="sum-faturado-qtd" style="color:#166534">0</div></div>
+    <div class="card"><div class="label">Entregues</div><div class="val" id="sum-entregue-qtd" style="color:#0369a1">0</div></div>
+    <div class="card"><div class="label">Pendentes</div><div class="val" id="sum-pendente-qtd" style="color:#92400e">0</div></div>
+    <div class="card"><div class="label">Cancelados</div><div class="val" id="sum-cancelado-qtd" style="color:#991b1b">0</div></div>
+    <div class="card"><div class="label">Ordens Duplicadas</div><div class="val" id="sum-dup" style="color:#991b1b">0</div></div>
+    <div class="card"><div class="label">Valor Faturado</div><div class="val" id="sum-faturado" style="color:#166534">R$ 0,00</div></div>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="Busca rápida: Ordem de Compra, NF-e, Cliente ou Produto...">
+    <select id="status-filter">
+      <option value="TODOS">Todos os Status</option>
+      <option value="Faturado">Faturado</option>
+      <option value="Entregue">Entregue</option>
+      <option value="Pendente">Pendente</option>
+      <option value="Em análise">Em análise</option>
+      <option value="Cancelado">Cancelado</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px"></th>
+          <th>Ordem de Compra</th>
+          <th>Nota Fiscal</th>
+          <th>Emissão</th>
+          <th>Cliente</th>
+          <th class="num">Qtd. Itens</th>
+          <th class="num">Valor Total</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal">
+  <div class="modal">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <h2 id="modal-title" style="margin:0;">Adicionar Pedido ou Nota Fiscal com Itens</h2>
+      <div>
+        <input type="file" id="imp-xml-file" accept=".xml,text/xml" style="display:none;">
+        <button type="button" id="btn-load-xml" style="background:#0f766e;color:#fff;border-color:#0f766e;font-size:12.5px;padding:7px 12px;">Importar XML da NF-e (.xml)</button>
+      </div>
+    </div>
+    <p id="modal-desc">Importe o arquivo <strong>.xml</strong> da NF-e (preenche tudo automaticamente, incluindo <strong>Informações Complementares</strong>) ou cole os dados/itens abaixo.</p>
+
+    <div class="form-grid">
+      <label>Ordem de Compra / Pedido
+        <input type="text" id="imp-ordem" placeholder="Ex: 33100">
+      </label>
+      <label>Nota Fiscal (opcional)
+        <input type="text" id="imp-nf" placeholder="Ex: 000.003.093 ou Pendente">
+      </label>
+      <label>Data Emissão
+        <input type="text" id="imp-data" value="08/12/2026">
+      </label>
+      <label>Status
+        <select id="imp-status">
+          <option value="Pendente" selected>Pendente</option>
+          <option value="Em análise">Em análise</option>
+          <option value="Faturado">Faturado</option>
+          <option value="Entregue">Entregue</option>
+          <option value="Cancelado">Cancelado</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label style="grid-column: span 2;">Cliente (selecione da lista ou digite — puxa CNPJ e Endereço automaticamente)
+        <input type="text" id="imp-cliente" list="clients-datalist" placeholder="Ex: SAGA ENGENHARIA LTDA">
+      </label>
+      <label>Valor Total (opcional — auto se vazio)
+        <input type="text" id="imp-valor" placeholder="Ex: 1500,00">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label>CNPJ do Cliente
+        <input type="text" id="imp-cnpj" placeholder="Ex: 00.000.000/0001-00">
+      </label>
+      <label style="grid-column: span 2;">Endereço do Cliente / Entrega
+        <input type="text" id="imp-endereco" placeholder="Ex: Av. Jerônimo de Albuquerque, 100 - Cohafuma, São Luís - MA">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label style="grid-column: span 3;">Informações Complementares da NF-e (puxa automático do XML/DANFE ou digite — sai no Romaneio)
+        <textarea id="imp-infcpl" style="min-height:58px;font-family:inherit;font-size:13px;margin-bottom:0;" placeholder="Informações Complementares da Nota Fiscal (ex: local de entrega, número do empenho/pedido, obra, recebedor...)"></textarea>
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <strong>Produtos / Itens (1 item por linha):</strong><br>
+      Aceita colar direto do Excel/tabela, XML de NF-e ou editar no formato <code>CÓD | DESCRIÇÃO | UN | QTD | VLR_UNIT</code>.<br>
+      Exemplo:<br>
+      <code>3034 | LUVA PRESSÃO AMARELA 25MM | UN | 100 | 1,79</code><br>
+      <code>557 | CAIXA 4X4 | UN | 20 | 1,69</code>
+    </div>
+
+    <div class="quick-item-bar">
+      <div class="quick-item-title">
+        <span>Adicionar Item Rápido (sem errar coluna de Quantidade e Valor)</span>
+        <span id="q-order-preview" style="font-weight:600;color:#0f766e;">Subtotal item: R$ 0,00</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
+        <input type="text" id="q-ord-cat-search" list="catalog-datalist" placeholder="Buscar no Catálogo por código ou descrição para preencher automático..." style="flex:1;min-width:0;padding:6px 9px;font-size:12.5px;border-color:#a5b4fc;background:#eef2ff;">
+        <button type="button" class="btn-open-catalog-inline" data-prefix="q-ord" data-ta="imp-raw" style="padding:6px 10px;font-size:12px;background:#4f46e5;color:#fff;border-color:#4f46e5;white-space:nowrap;">Abrir Catálogo</button>
+      </div>
+      <div class="quick-item-grid">
+        <input type="text" id="q-ord-cod" placeholder="Cód. (opc.)">
+        <input type="text" id="q-ord-desc" placeholder="Descrição do produto">
+        <input type="text" id="q-ord-un" value="UN" placeholder="Unid.">
+        <input type="text" id="q-ord-qtd" placeholder="Qtd. (ex: 5)">
+        <input type="text" id="q-ord-unit" placeholder="Vlr. Unit. (ex: 25,00)">
+        <button type="button" id="btn-add-q-ord" style="background:#1B365D;color:#fff;border-color:#1B365D;padding:7px 10px;font-size:12.5px;">+ Incluir</button>
+      </div>
+    </div>
+
+    <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Produtos / Itens ou XML da NF-e:</label>
+    <textarea id="imp-raw" placeholder="Cole ou edite aqui as linhas de itens ou o conteúdo XML da NF-e..."></textarea>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-cancel-modal">Cancelar</button>
+      <button type="button" id="btn-save-order" class="btn-success">Salvar na Lista</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="modal-avulso">
+  <div class="modal">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <h2 style="margin:0;">Criar Romaneio Avulso</h2>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="avulso-save-list" style="min-width:auto;flex:none;">
+        Salvar também na lista principal
+      </label>
+    </div>
+    <p>Gere um romaneio de entrega avulso para separação, troca, reposição ou entrega rápida sem precisar cadastrar pedido antes.</p>
+
+    <div class="form-grid">
+      <label style="grid-column: span 2;">Cliente / Destinatário
+        <input type="text" id="avu-cliente" list="clients-datalist" placeholder="Ex: SAGA ENGENHARIA LTDA">
+      </label>
+      <label>Referência / OC / Motivo
+        <input type="text" id="avu-pedido" placeholder="Ex: AVULSO-01 ou OC 33100">
+      </label>
+      <label>NF / Documento (opcional)
+        <input type="text" id="avu-nf" placeholder="Ex: AVULSO ou 000.003.102">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label>CNPJ do Cliente
+        <input type="text" id="avu-cnpj" placeholder="Ex: 00.000.000/0001-00">
+      </label>
+      <label style="grid-column: span 2;">Endereço do Cliente / Entrega
+        <input type="text" id="avu-endereco" placeholder="Ex: Rua das Flores, 250 - Centro, São Luís - MA">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label>Data
+        <input type="text" id="avu-data" value="09/12/2026">
+      </label>
+      <label style="grid-column: span 2;">Informações Complementares / Local de Entrega
+        <input type="text" id="avu-infcpl" placeholder="Ex: Entregar na obra X / Responsável fulano / Troca de material...">
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <strong>Itens do Romaneio Avulso (1 item por linha):</strong><br>
+      Aceita colar direto do Excel ou usar <code>CÓD | DESCRIÇÃO | UN | QTD | VLR_UNIT</code> (se não tiver valor unitário, pode usar <code>CÓD | DESCRIÇÃO | UN | QTD</code>).<br>
+      Exemplo:<br>
+      <code>3034 | LUVA PRESSÃO AMARELA 25MM | UN | 100 | 1,79</code><br>
+      <code>557 | CAIXA 4X4 | UN | 20</code>
+    </div>
+
+    <div class="quick-item-bar">
+      <div class="quick-item-title">
+        <span>Adicionar Item Rápido</span>
+        <span id="q-avu-preview" style="font-weight:600;color:#7c3aed;">Subtotal item: R$ 0,00</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
+        <input type="text" id="q-avu-cat-search" list="catalog-datalist" placeholder="Buscar no Catálogo por código ou descrição para preencher automático..." style="flex:1;min-width:0;padding:6px 9px;font-size:12.5px;border-color:#a5b4fc;background:#eef2ff;">
+        <button type="button" class="btn-open-catalog-inline" data-prefix="q-avu" data-ta="avu-raw" style="padding:6px 10px;font-size:12px;background:#4f46e5;color:#fff;border-color:#4f46e5;white-space:nowrap;">Abrir Catálogo</button>
+      </div>
+      <div class="quick-item-grid">
+        <input type="text" id="q-avu-cod" placeholder="Cód. (opc.)">
+        <input type="text" id="q-avu-desc" placeholder="Descrição do produto">
+        <input type="text" id="q-avu-un" value="UN" placeholder="Unid.">
+        <input type="text" id="q-avu-qtd" placeholder="Qtd. (ex: 5)">
+        <input type="text" id="q-avu-unit" placeholder="Vlr. Unit. (opc.)">
+        <button type="button" id="btn-add-q-avu" style="background:#7c3aed;color:#fff;border-color:#7c3aed;padding:7px 10px;font-size:12.5px;">+ Incluir</button>
+      </div>
+    </div>
+
+    <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Itens para o Romaneio:</label>
+    <textarea id="avu-raw" placeholder="Cole ou digite aqui os itens do romaneio avulso..."></textarea>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-cancel-avulso">Cancelar</button>
+      <button type="button" id="btn-generate-avulso" style="background:#7c3aed;color:#fff;border-color:#7c3aed;">Gerar Romaneio Avulso</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="modal-orcamento">
+  <div class="modal">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <h2 style="margin:0;">Gerar Orçamento Comercial</h2>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="orc-save-list" style="min-width:auto;flex:none;">
+        Salvar também como Pendente na lista
+      </label>
+    </div>
+    <p>Monte um orçamento comercial para envio ou impressão/PDF, com descrição limpa e sem marca de fabricante.</p>
+
+    <div class="form-grid">
+      <label style="grid-column: span 2;">Cliente / Órgão / Destinatário
+        <input type="text" id="orc-cliente" list="clients-datalist" placeholder="Ex: SAGA ENGENHARIA LTDA">
+      </label>
+      <label>Nº / Referência do Orçamento
+        <input type="text" id="orc-numero" placeholder="Ex: ORC-2026-01 ou OC 33100">
+      </label>
+      <label>Validade (dias)
+        <input type="text" id="orc-validade" value="10 dias">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label>CNPJ do Cliente
+        <input type="text" id="orc-cnpj" placeholder="Ex: 00.000.000/0001-00">
+      </label>
+      <label style="grid-column: span 2;">Endereço do Cliente
+        <input type="text" id="orc-endereco" placeholder="Ex: Av. Colares Moreira, 400 - Renascença, São Luís - MA">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label>Data
+        <input type="text" id="orc-data" value="10/12/2026">
+      </label>
+      <label>Condição de Pagamento / Prazo
+        <input type="text" id="orc-pagamento" placeholder="Ex: À vista / Boleto / Faturado">
+      </label>
+      <label>Desconto / Frete / Obs.
+        <input type="text" id="orc-obs" placeholder="Ex: Entrega inclusa / Prazo de entrega...">
+      </label>
+    </div>
+
+    <div class="hint-box">
+      <strong>Itens do Orçamento (1 item por linha):</strong><br>
+      Cole do Excel ou digite no formato <code>CÓD | DESCRIÇÃO | UN | QTD | VLR_UNIT</code>.<br>
+      Exemplo:<br>
+      <code>3034 | LUVA PRESSÃO AMARELA 25MM | UN | 100 | 1,79</code><br>
+      <code>557 | CAIXA 4X4 | UN | 20 | 1,69</code>
+    </div>
+
+    <div class="quick-item-bar">
+      <div class="quick-item-title">
+        <span>Adicionar Item Rápido</span>
+        <span id="q-orc-preview" style="font-weight:600;color:#b45309;">Subtotal item: R$ 0,00</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
+        <input type="text" id="q-orc-cat-search" list="catalog-datalist" placeholder="Buscar no Catálogo por código ou descrição para preencher automático..." style="flex:1;min-width:0;padding:6px 9px;font-size:12.5px;border-color:#a5b4fc;background:#eef2ff;">
+        <button type="button" class="btn-open-catalog-inline" data-prefix="q-orc" data-ta="orc-raw" style="padding:6px 10px;font-size:12px;background:#4f46e5;color:#fff;border-color:#4f46e5;white-space:nowrap;">Abrir Catálogo</button>
+      </div>
+      <div class="quick-item-grid">
+        <input type="text" id="q-orc-cod" placeholder="Cód. (opc.)">
+        <input type="text" id="q-orc-desc" placeholder="Descrição do produto">
+        <input type="text" id="q-orc-un" value="UN" placeholder="Unid.">
+        <input type="text" id="q-orc-qtd" placeholder="Qtd. (ex: 5)">
+        <input type="text" id="q-orc-unit" placeholder="Vlr. Unit. (ex: 25,00)">
+        <button type="button" id="btn-add-q-orc" style="background:#b45309;color:#fff;border-color:#b45309;padding:7px 10px;font-size:12.5px;">+ Incluir</button>
+      </div>
+    </div>
+
+    <label style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Itens do Orçamento:</label>
+    <textarea id="orc-raw" placeholder="Cole ou digite aqui os itens do orçamento..."></textarea>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-cancel-orc">Cancelar</button>
+      <button type="button" id="btn-generate-orc" style="background:#b45309;color:#fff;border-color:#b45309;">Gerar Orçamento (Imprimir / PDF)</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="catalog-datalist"></datalist>
+
+<datalist id="clients-datalist"></datalist>
+
+<div class="modal-backdrop" id="modal-clients" style="z-index:10000;">
+  <div class="modal" style="max-width:920px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <h2 style="margin:0;">Lista de Clientes (CNPJ e Endereço)</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button type="button" id="btn-cli-pull-nfs" style="background:#0f766e;color:#fff;border-color:#0f766e;font-size:12px;padding:6px 10px;" title="Puxa clientes, CNPJs e endereços das Notas Fiscais/Pedidos já cadastrados no controle">Puxar das Notas / Pedidos</button>
+        <button type="button" id="btn-cli-export" style="font-size:12px;padding:6px 10px;">Exportar Clientes (.json)</button>
+      </div>
+    </div>
+    <p>Cadastre ou atualize clientes com <strong>CNPJ</strong> e <strong>Endereço</strong>. Os dados são puxados automaticamente das Notas Fiscais (XML ou cadastros) e preenchidos nos <strong>Romaneios</strong> e <strong>Orçamentos</strong>.</p>
+
+    <div class="quick-item-bar" style="background:#f0f9ff;border-color:#bae6fd;">
+      <div class="quick-item-title" style="color:#0369a1;">
+        <span>Cadastrar / Atualizar Cliente</span>
+        <span id="cli-count-label" style="font-weight:600;">0 cliente(s) cadastrado(s)</span>
+      </div>
+      <div style="display:grid;grid-template-columns: 1.5fr 1fr 2fr auto;gap:6px;align-items:center;">
+        <input type="text" id="cli-new-nome" placeholder="Razão Social / Nome do Cliente" style="min-width:0;width:100%;padding:7px 8px;font-size:12.5px;">
+        <input type="text" id="cli-new-cnpj" placeholder="CNPJ (ex: 00.000.000/0001-00)" style="min-width:0;width:100%;padding:7px 8px;font-size:12.5px;">
+        <input type="text" id="cli-new-end" placeholder="Endereço completo (Rua, Nº, Bairro, Cidade - UF)" style="min-width:0;width:100%;padding:7px 8px;font-size:12.5px;">
+        <button type="button" id="btn-cli-add" style="background:#0284c7;color:#fff;border-color:#0284c7;padding:7px 12px;font-size:12.5px;">+ Salvar Cliente</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <input type="text" id="cli-search-input" placeholder="Pesquisar cliente por nome, CNPJ ou endereço..." style="flex:1;">
+      <button type="button" id="btn-cli-clear" style="color:#991b1b;border-color:#fecaca;background:#fee2e2;font-size:12px;">Limpar Lista</button>
+    </div>
+
+    <div style="max-height:310px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+      <table class="items-table" style="margin:0;">
+        <thead>
+          <tr>
+            <th>Cliente</th>
+            <th style="width:165px;">CNPJ</th>
+            <th>Endereço</th>
+            <th style="width:135px;text-align:right;">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="cli-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-close-clients">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-catalog" style="z-index:10000;">
+  <div class="modal" style="max-width:880px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <h2 style="margin:0;">Catálogo de Produtos</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <input type="file" id="cat-import-file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" style="display:none;">
+        <button type="button" id="btn-cat-import-file" style="background:#0369a1;color:#fff;border-color:#0369a1;font-size:12px;padding:6px 10px;">Importar Arquivo (.csv/.txt/.json)</button>
+        <button type="button" id="btn-cat-export" style="font-size:12px;padding:6px 10px;">Exportar Catálogo (.json)</button>
+        <button type="button" id="btn-cat-sync-orders" style="background:#0f766e;color:#fff;border-color:#0f766e;font-size:12px;padding:6px 10px;" title="Extrai todos os produtos únicos dos pedidos já cadastrados">Puxar dos Pedidos</button>
+      </div>
+    </div>
+    <p>Cadastre ou importe sua lista de produtos para preencher código, descrição, unidade e preço com 1 clique nos Pedidos, Romaneios e Orçamentos.</p>
+
+    <div class="quick-item-bar" style="background:#eef2ff;border-color:#c7d2fe;">
+      <div class="quick-item-title" style="color:#3730a3;">
+        <span>Cadastrar / Atualizar Produto no Catálogo</span>
+        <span id="cat-count-label" style="font-weight:600;">0 produto(s) cadastrado(s)</span>
+      </div>
+      <div class="quick-item-grid" style="grid-template-columns: 95px 2fr 70px 110px auto;">
+        <input type="text" id="cat-new-cod" placeholder="Código">
+        <input type="text" id="cat-new-desc" placeholder="Descrição limpa do produto (sem marca)">
+        <input type="text" id="cat-new-un" value="UN" placeholder="Unid.">
+        <input type="text" id="cat-new-unit" placeholder="Preço Padrão">
+        <button type="button" id="btn-cat-add" style="background:#4f46e5;color:#fff;border-color:#4f46e5;padding:7px 12px;font-size:12.5px;">+ Salvar Produto</button>
+      </div>
+    </div>
+
+    <details style="margin-bottom:12px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;background:#f8fafc;">
+      <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:#1B365D;">Importar em Lote (Colar Planilha do Excel / Lista CSV)</summary>
+      <div style="margin-top:8px;">
+        <div style="font-size:12px;color:#475569;margin-bottom:6px;">
+          Cole linhas do Excel ou texto separado por <code>|</code>, <code>;</code> ou TAB no formato: <code>CÓDIGO | DESCRIÇÃO | UN | PREÇO</code> (ou <code>DESCRIÇÃO | PREÇO</code>).
+        </div>
+        <textarea id="cat-bulk-raw" style="min-height:95px;margin-bottom:8px;" placeholder="Ex:&#10;3034 | LUVA PRESSÃO AMARELA 25MM | UN | 1,79&#10;557 | CAIXA 4X4 | UN | 1,69"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="btn-cat-bulk-import" style="background:#4f46e5;color:#fff;border-color:#4f46e5;font-size:12.5px;padding:6px 12px;">Importar Linhas Coladas</button>
+        </div>
+      </div>
+    </details>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <input type="text" id="cat-search-input" placeholder="Pesquisar produto no catálogo por código ou descrição..." style="flex:1;">
+      <button type="button" id="btn-cat-clear" style="color:#991b1b;border-color:#fecaca;background:#fee2e2;font-size:12px;">Limpar Catálogo</button>
+    </div>
+
+    <div style="max-height:300px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;">
+      <table class="items-table" style="margin:0;">
+        <thead>
+          <tr>
+            <th style="width:85px;">Código</th>
+            <th>Descrição do Produto</th>
+            <th style="width:55px;">Unid.</th>
+            <th class="num" style="width:110px;">Preço Padrão</th>
+            <th style="width:165px;text-align:right;">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="cat-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-close-catalog">Fechar</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-backdrop" id="modal-sync" style="z-index:10001;">
+  <div class="modal" style="max-width:640px;">
+    <h2 style="margin:0 0 8px 0;">Sincronização em Tempo Real (PC ↔ Celular)</h2>
+    <p>Conecte este painel ao <strong>Supabase</strong> (plano gratuito) para que pedidos, status, notas, romaneios e catálogo atualizem em tempo real entre computador e celular na mesma workspace/chave.</p>
+
+    <div class="hint-box">
+      <strong>Como preparar no Supabase em 2 minutos:</strong><br>
+      1. Crie um projeto no Supabase e abra o <strong>SQL Editor</strong>.<br>
+      2. Execute o SQL abaixo para criar a tabela de sincronização:<br>
+      <code style="display:block;white-space:pre-wrap;background:#fff;padding:8px;border-radius:6px;border:1px solid #e2e8f0;margin-top:6px;">create table if not exists public.painel_sync (
+  workspace_id text primary key,
+  payload jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.painel_sync enable row level security;
+create policy "acesso_workspace" on public.painel_sync
+  for all using (true) with check (true);</code><br>
+      3. Em <strong>Project Settings &gt; API</strong>, copie a <strong>Project URL</strong> e a <strong>anon public key</strong>, e cole abaixo.
+    </div>
+
+    <div class="form-grid" style="grid-template-columns: 1fr;">
+      <label>Supabase Project URL
+        <input type="text" id="cfg-sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co">
+      </label>
+      <label>Supabase Anon Key (chave pública)
+        <input type="text" id="cfg-sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+      </label>
+      <label>Código / Nome da Sala (Workspace ID — use o mesmo no PC e no celular)
+        <input type="text" id="cfg-sb-room" placeholder="ex: elitefix-2026">
+      </label>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:6px;">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+        <input type="checkbox" id="cfg-auto-reload-html" checked style="min-width:auto;flex:none;">
+        Recarregar página automaticamente se uma nova versão do HTML for publicada no GitHub Pages
+      </label>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-sync-disconnect" style="color:#991b1b;border-color:#fecaca;background:#fee2e2;margin-right:auto;">Usar Apenas Local</button>
+      <button type="button" id="btn-cancel-sync">Cancelar</button>
+      <button type="button" id="btn-save-sync" class="btn-success">Salvar e Conectar em Tempo Real</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const INITIAL_DATA = [
+  {
+    "nf": "000.003.101",
+    "data": "08/12/2026",
+    "pedido": "2026NE525",
+    "pedido_interno": "6561",
+    "cliente": "8 BATALHAO DE MANUTENCAO DE SELVA",
+    "valor": 366.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1464",
+        "desc": "JOGO BROCA ACO RAP",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 100.0,
+        "total": 300.0
+      },
+      {
+        "cod": "1603",
+        "desc": "LIMA MANUAL",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 11.0,
+        "total": 66.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.100",
+    "data": "08/12/2026",
+    "pedido": "2026NE4022",
+    "pedido_interno": "6559",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 1400.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "4106",
+        "desc": "CALIBRADOR P/ PNEUS",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 1000.0,
+        "total": 1000.0
+      },
+      {
+        "cod": "4107",
+        "desc": "CHAVE AJUSTÁVEL N°18",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 50.0,
+        "total": 100.0
+      },
+      {
+        "cod": "3423",
+        "desc": "LAMPADA LED",
+        "un": "UN",
+        "qtd": 100,
+        "unit": 3.0,
+        "total": 300.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.099",
+    "data": "08/12/2026",
+    "pedido": "2026NE4020",
+    "pedido_interno": "6530",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 2359.5,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "382",
+        "desc": "BROCA ACO RAPIDO 10MM",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 4.0,
+        "total": 12.0
+      },
+      {
+        "cod": "2160",
+        "desc": "PLUG 20A FEMEA",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 3.0,
+        "total": 30.0
+      },
+      {
+        "cod": "3956",
+        "desc": "CHAVE AJUSTÁVEL N°15",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 50.65,
+        "total": 50.65
+      },
+      {
+        "cod": "3585",
+        "desc": "FITA CREPE",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 8.0,
+        "total": 400.0
+      },
+      {
+        "cod": "1127",
+        "desc": "ESCADA EXTENSIVA",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 590.0,
+        "total": 590.0
+      },
+      {
+        "cod": "3398",
+        "desc": "ESCADA ALUMINIO ARTICULADA",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 420.0,
+        "total": 420.0
+      },
+      {
+        "cod": "1477",
+        "desc": "JOGO CHAVE PHILLIPS",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 48.0,
+        "total": 96.0
+      },
+      {
+        "cod": "3956",
+        "desc": "CHAVE AJUSTÁVEL N°15",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 48.0,
+        "total": 48.0
+      },
+      {
+        "cod": "739",
+        "desc": "CHAVE FENDA 5/16X6",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 12.0,
+        "total": 60.0
+      },
+      {
+        "cod": "739",
+        "desc": "CHAVE FENDA 5/16X6",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 9.0,
+        "total": 45.0
+      },
+      {
+        "cod": "4103",
+        "desc": "CHAVE FENDA 1/4X8",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 4.8,
+        "total": 24.0
+      },
+      {
+        "cod": "4102",
+        "desc": "CHAVE PHILIPS 1/4X10",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 5.0,
+        "total": 25.0
+      },
+      {
+        "cod": "4039",
+        "desc": "CHAVE FENDA 3/16X5",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 5.9,
+        "total": 29.5
+      },
+      {
+        "cod": "735",
+        "desc": "CHAVE FENDA 3/16X4",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 2.47,
+        "total": 12.35
+      },
+      {
+        "cod": "1937",
+        "desc": "NIVEL ALU 12 POL",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 14.0,
+        "total": 28.0
+      },
+      {
+        "cod": "4085",
+        "desc": "BROCA",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 13.0,
+        "total": 39.0
+      },
+      {
+        "cod": "102",
+        "desc": "ALICATE BICO",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 23.0,
+        "total": 115.0
+      },
+      {
+        "cod": "4105",
+        "desc": "ALICATE BICO MEIA CANA",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 22.0,
+        "total": 110.0
+      },
+      {
+        "cod": "3721",
+        "desc": "ALICATE UNIVERSAL",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 21.0,
+        "total": 105.0
+      },
+      {
+        "cod": "109",
+        "desc": "ALICATE CORTE",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 24.0,
+        "total": 120.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.098",
+    "data": "08/12/2026",
+    "pedido": "2026NE1049",
+    "pedido_interno": "6556",
+    "cliente": "COMANDO DA MARINHA",
+    "valor": 480.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1119",
+        "desc": "ENXADA C/CABO",
+        "un": "UN",
+        "qtd": 20,
+        "unit": 24.0,
+        "total": 480.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.097",
+    "data": "08/12/2026",
+    "pedido": "2026NE3511",
+    "pedido_interno": "6552",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 590.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1127",
+        "desc": "ESCADA EXTENSIVA",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 590.0,
+        "total": 590.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.096",
+    "data": "08/12/2026",
+    "pedido": "33093",
+    "pedido_interno": "6550",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 3080.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1169",
+        "desc": "ESPUMA EXPANSIVA",
+        "un": "UN",
+        "qtd": 140,
+        "unit": 22.0,
+        "total": 3080.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.095",
+    "data": "08/12/2026",
+    "pedido": "30604",
+    "pedido_interno": "6547",
+    "cliente": "SAO RAIMUNDO PLAZA LTDA",
+    "valor": 157.7,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "2424",
+        "desc": "ROLO LA CARNEIRO 23CM",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 35.0,
+        "total": 70.0
+      },
+      {
+        "cod": "2116",
+        "desc": "PINCEL 4",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 13.9,
+        "total": 13.9
+      },
+      {
+        "cod": "4104",
+        "desc": "TALHADEIRA SDS PLUS 20x250MM",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 14.9,
+        "total": 29.8
+      },
+      {
+        "cod": "1153",
+        "desc": "ESPATULA 10CM",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 8.0,
+        "total": 8.0
+      },
+      {
+        "cod": "4081",
+        "desc": "BANDEJA P/ PINTURA",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 18.0,
+        "total": 36.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.094",
+    "data": "08/12/2026",
+    "pedido": "33006",
+    "pedido_interno": "6544",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 2200.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1169",
+        "desc": "ESPUMA EXPANSIVA",
+        "un": "UN",
+        "qtd": 100,
+        "unit": 22.0,
+        "total": 2200.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.093",
+    "data": "08/12/2026",
+    "pedido": "30604",
+    "pedido_interno": "6543",
+    "cliente": "SAO RAIMUNDO PLAZA LTDA",
+    "valor": 157.7,
+    "status": "Cancelado",
+    "itens": [
+      {
+        "cod": "4081",
+        "desc": "BANDEJA P/ PINTURA",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 18.0,
+        "total": 36.0
+      },
+      {
+        "cod": "1153",
+        "desc": "ESPATULA 10CM",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 8.0,
+        "total": 8.0
+      },
+      {
+        "cod": "4104",
+        "desc": "TALHADEIRA SDS PLUS 20x250MM",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 14.9,
+        "total": 14.9
+      },
+      {
+        "cod": "2185",
+        "desc": "PONTEIRO SDS PLUS 14X250MM",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 14.9,
+        "total": 14.9
+      },
+      {
+        "cod": "2116",
+        "desc": "PINCEL 4",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 13.9,
+        "total": 13.9
+      },
+      {
+        "cod": "2424",
+        "desc": "ROLO LA CARNEIRO 23CM",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 35.0,
+        "total": 70.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.092",
+    "data": "04/12/2026",
+    "pedido": "33061",
+    "pedido_interno": "6538",
+    "cliente": "SAGA ENGENHARIA LTDA",
+    "valor": 1177.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "3034",
+        "desc": "LUVA PRESSÃO AMARELA 25MM",
+        "un": "UN",
+        "qtd": 400,
+        "unit": 1.79,
+        "total": 716.0
+      },
+      {
+        "cod": "557",
+        "desc": "CAIXA 4X4",
+        "un": "UN",
+        "qtd": 60,
+        "unit": 1.69,
+        "total": 101.4
+      },
+      {
+        "cod": "1100",
+        "desc": "ELETRODUTO CORRUGADO 3/4",
+        "un": "UN",
+        "qtd": 4,
+        "unit": 89.9,
+        "total": 359.6
+      }
+    ]
+  },
+  {
+    "nf": "000.003.091",
+    "data": "04/12/2026",
+    "pedido": "33020",
+    "pedido_interno": "6536",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 358.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "42",
+        "desc": "ABRACADEIRA U 1.1/4",
+        "un": "UN",
+        "qtd": 200,
+        "unit": 1.79,
+        "total": 358.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.090",
+    "data": "04/12/2026",
+    "pedido": "33074",
+    "pedido_interno": "6534",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 719.3,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1013",
+        "desc": "DISCO DIAMANTADO PORCELANATO 110X20MM",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 29.99,
+        "total": 299.9
+      },
+      {
+        "cod": "2497",
+        "desc": "SERRA COPO 25MM",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 69.9,
+        "total": 419.4
+      }
+    ]
+  },
+  {
+    "nf": "000.003.089",
+    "data": "04/12/2026",
+    "pedido": "33068",
+    "pedido_interno": "6532",
+    "cliente": "SAGA ENGENHARIA LTDA",
+    "valor": 6165.2,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1426",
+        "desc": "JOELHO C/BUCHA LATAO AZUL 25X1/2",
+        "un": "UN",
+        "qtd": 428,
+        "unit": 7.5,
+        "total": 3210.0
+      },
+      {
+        "cod": "447",
+        "desc": "BUCHA REDUCAO SOLDAVEL 32X25MM",
+        "un": "UN",
+        "qtd": 250,
+        "unit": 3.5,
+        "total": 875.0
+      },
+      {
+        "cod": "1309",
+        "desc": "FITA VEDA ROSCA 18X50M",
+        "un": "UN",
+        "qtd": 40,
+        "unit": 7.5,
+        "total": 300.0
+      },
+      {
+        "cod": "2609",
+        "desc": "TE SOLDAVEL 32MM",
+        "un": "UN",
+        "qtd": 200,
+        "unit": 3.99,
+        "total": 798.0
+      },
+      {
+        "cod": "2608",
+        "desc": "TE SOLDAVEL 25MM",
+        "un": "UN",
+        "qtd": 300,
+        "unit": 1.99,
+        "total": 597.0
+      },
+      {
+        "cod": "2163",
+        "desc": "PLUG ROSCAVEL 1/2",
+        "un": "UN",
+        "qtd": 428,
+        "unit": 0.9,
+        "total": 385.2
+      }
+    ]
+  },
+  {
+    "nf": "000.003.088",
+    "data": "03/12/2026",
+    "pedido": "2026NE710",
+    "pedido_interno": "6528",
+    "cliente": "CENTRO LANÇAMENTO ALCANTARA",
+    "valor": 7181.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "4099",
+        "desc": "OLEO LUBRIFICANTE 5w-20",
+        "un": "UN",
+        "qtd": 32,
+        "unit": 23.0,
+        "total": 736.0
+      },
+      {
+        "cod": "4100",
+        "desc": "OLEO LUBRIFICANTE 5w-30",
+        "un": "UN",
+        "qtd": 120,
+        "unit": 35.0,
+        "total": 4200.0
+      },
+      {
+        "cod": "4098",
+        "desc": "OLEO LUBRIFICANTE 10w-40 20L",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 449.0,
+        "total": 2245.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.087",
+    "data": "03/12/2026",
+    "pedido": "2026NE1181",
+    "pedido_interno": "6527",
+    "cliente": "CAPITANIA DOS PORTOS DO PIAUI",
+    "valor": 14364.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1372",
+        "desc": "GRAMPEADOR TAPACEIRO",
+        "un": "UN",
+        "qtd": 4,
+        "unit": 33.0,
+        "total": 132.0
+      },
+      {
+        "cod": "3956",
+        "desc": "CHAVE AJUSTÁVEL",
+        "un": "UN",
+        "qtd": 4,
+        "unit": 39.0,
+        "total": 156.0
+      },
+      {
+        "cod": "3585",
+        "desc": "FITA CREPE",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 16.0,
+        "total": 800.0
+      },
+      {
+        "cod": "4097",
+        "desc": "MANILHA 3/8",
+        "un": "UN",
+        "qtd": 30,
+        "unit": 11.0,
+        "total": 330.0
+      },
+      {
+        "cod": "4096",
+        "desc": "SELADOR INCOLOR",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 114.0,
+        "total": 1140.0
+      },
+      {
+        "cod": "2201",
+        "desc": "PORTA MADEIRA",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 339.0,
+        "total": 3390.0
+      },
+      {
+        "cod": "4095",
+        "desc": "REPARO DA VALVULA HIDRAULICA",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 69.9,
+        "total": 699.0
+      },
+      {
+        "cod": "1972",
+        "desc": "PA C/CABO",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 33.0,
+        "total": 330.0
+      },
+      {
+        "cod": "1127",
+        "desc": "ESCADA EXTENSIVA",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 1499.0,
+        "total": 4497.0
+      },
+      {
+        "cod": "1666",
+        "desc": "LONA 6X100",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 450.0,
+        "total": 450.0
+      },
+      {
+        "cod": "4094",
+        "desc": "VERNIZ TRANSPARENTE",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 90.0,
+        "total": 450.0
+      },
+      {
+        "cod": "3254",
+        "desc": "VERNIZ INCOLOR",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 88.0,
+        "total": 440.0
+      },
+      {
+        "cod": "2685",
+        "desc": "TINTA DERMARCACAO AMARELO",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 235.0,
+        "total": 1175.0
+      },
+      {
+        "cod": "183",
+        "desc": "AVENTAL RASPA",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 75.0,
+        "total": 375.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.086",
+    "data": "03/12/2026",
+    "pedido": "30685",
+    "pedido_interno": "6526",
+    "cliente": "ANIL PLAZA LTDA",
+    "valor": 9916.47,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "190",
+        "desc": "BALDE METALICO 10L",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 21.9,
+        "total": 328.5
+      },
+      {
+        "cod": "2058",
+        "desc": "PE DE CABRA",
+        "un": "UN",
+        "qtd": 2,
+        "unit": 37.0,
+        "total": 74.0
+      },
+      {
+        "cod": "1942",
+        "desc": "NIVEL MAGNETICO 12",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 28.0,
+        "total": 280.0
+      },
+      {
+        "cod": "2783",
+        "desc": "TRENA 5M",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 18.0,
+        "total": 180.0
+      },
+      {
+        "cod": "2779",
+        "desc": "TRENA 10M",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 25.0,
+        "total": 150.0
+      },
+      {
+        "cod": "1618",
+        "desc": "LINHA P/PED",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 6.0,
+        "total": 300.0
+      },
+      {
+        "cod": "864",
+        "desc": "COLHER DE PEDREIRO N8",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 14.8,
+        "total": 148.0
+      },
+      {
+        "cod": "1008",
+        "desc": "DISCO DIAM SEGMENTADO 20X110MM",
+        "un": "UN",
+        "qtd": 70,
+        "unit": 9.9,
+        "total": 693.0
+      },
+      {
+        "cod": "4093",
+        "desc": "PLACA SINALIZACAO PONTO DE ENCONTRO",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 189.9,
+        "total": 189.9
+      },
+      {
+        "cod": "4092",
+        "desc": "CARIMBO AUTOMATICO",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 49.99,
+        "total": 49.99
+      },
+      {
+        "cod": "3329",
+        "desc": "GARRAFA PLASTICA 5L",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 55.0,
+        "total": 275.0
+      },
+      {
+        "cod": "4091",
+        "desc": "TESOURA RETA Nº 15",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 48.99,
+        "total": 48.99
+      },
+      {
+        "cod": "1664",
+        "desc": "LONA 4X100 60KG",
+        "un": "UN",
+        "qtd": 9,
+        "unit": 799.9,
+        "total": 7199.09
+      }
+    ]
+  },
+  {
+    "nf": "000.003.085",
+    "data": "03/12/2026",
+    "pedido": "33050",
+    "pedido_interno": "6525",
+    "cliente": "SAGA ENGENHARIA LTDA",
+    "valor": 4336.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1442",
+        "desc": "JOELHO ESGOTO 90X40MM",
+        "un": "UN",
+        "qtd": 200,
+        "unit": 2.59,
+        "total": 518.0
+      },
+      {
+        "cod": "1434",
+        "desc": "JOELHO ESGOTO 45X50MM",
+        "un": "UN",
+        "qtd": 120,
+        "unit": 3.99,
+        "total": 478.8
+      },
+      {
+        "cod": "1418",
+        "desc": "JOELHO ESGOTO 45X40MM",
+        "un": "UN",
+        "qtd": 300,
+        "unit": 3.88,
+        "total": 1164.0
+      },
+      {
+        "cod": "3861",
+        "desc": "TE ESGOTO 50X50mm",
+        "un": "UN",
+        "qtd": 100,
+        "unit": 11.9,
+        "total": 1190.0
+      },
+      {
+        "cod": "1717",
+        "desc": "LUVA ESGOTO 50MM",
+        "un": "UN",
+        "qtd": 160,
+        "unit": 3.99,
+        "total": 638.4
+      },
+      {
+        "cod": "1716",
+        "desc": "LUVA ESGOTO 40MM",
+        "un": "UN",
+        "qtd": 120,
+        "unit": 2.89,
+        "total": 346.8
+      }
+    ]
+  },
+  {
+    "nf": "000.003.084",
+    "data": "02/12/2026",
+    "pedido": "33023",
+    "pedido_interno": "6522",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 1118.85,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "542",
+        "desc": "CADEADO E35",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 29.99,
+        "total": 449.85
+      },
+      {
+        "cod": "1667",
+        "desc": "LONA 8X100",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 669.0,
+        "total": 669.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.083",
+    "data": "02/12/2026",
+    "pedido": "33051",
+    "pedido_interno": "6519",
+    "cliente": "DIMENSAO ENGENHARIA E CONSTRUCAO LTDA.",
+    "valor": 918.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1013",
+        "desc": "DISCO DIAMANTADO PORCELANATO 110X20MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 14.9,
+        "total": 223.5
+      },
+      {
+        "cod": "1048",
+        "desc": "DISCO SERRA CIRCULAR 7",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 23.5,
+        "total": 141.0
+      },
+      {
+        "cod": "1009",
+        "desc": "DISCO DIAM TURBO 20X110MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 11.9,
+        "total": 178.5
+      },
+      {
+        "cod": "1306",
+        "desc": "FITA VEDA ROSCA",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 7.5,
+        "total": 375.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.082",
+    "data": "02/12/2026",
+    "pedido": "74223-2026",
+    "pedido_interno": "6515",
+    "cliente": "FUNDO MUNICIPAL DE SAUDE DE PACO DO LUMIAR",
+    "valor": 55490.23,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "3756",
+        "desc": "LUVA LATEX",
+        "un": "UN",
+        "qtd": 193,
+        "unit": 4.91,
+        "total": 947.63
+      },
+      {
+        "cod": "3184",
+        "desc": "MASCARA DESCARTAVEL",
+        "un": "PCT",
+        "qtd": 2220,
+        "unit": 20.48,
+        "total": 45465.6
+      },
+      {
+        "cod": "3314",
+        "desc": "LUVA PLASTICA DESCARTAVEL",
+        "un": "PCT",
+        "qtd": 1565,
+        "unit": 5.8,
+        "total": 9077.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.081",
+    "data": "02/12/2026",
+    "pedido": "33030",
+    "pedido_interno": "6511",
+    "cliente": "SAGA ENGENHARIA LTDA",
+    "valor": 1800.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1016",
+        "desc": "DISCO DIAMANTADO SEGMENTADO 7",
+        "un": "UN",
+        "qtd": 40,
+        "unit": 45.0,
+        "total": 1800.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.080",
+    "data": "02/12/2026",
+    "pedido": "30675",
+    "pedido_interno": "6508",
+    "cliente": "GENERAL PLAZA LTDA",
+    "valor": 1357.2,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "2185",
+        "desc": "PONTEIRO SDS PLUS 14X250MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 15.9,
+        "total": 238.5
+      },
+      {
+        "cod": "1883",
+        "desc": "MASSEIRA 20L",
+        "un": "UN",
+        "qtd": 18,
+        "unit": 17.9,
+        "total": 322.2
+      },
+      {
+        "cod": "3121",
+        "desc": "COLHER DE PEDREIRO",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 15.9,
+        "total": 159.0
+      },
+      {
+        "cod": "2587",
+        "desc": "TALHADEIRA SDS PLUS 14x250MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 15.9,
+        "total": 238.5
+      },
+      {
+        "cod": "2254",
+        "desc": "PRUMO DE FACE 500G",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 39.9,
+        "total": 399.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.079",
+    "data": "02/12/2026",
+    "pedido": "30691",
+    "pedido_interno": "6504",
+    "cliente": "GENERAL PLAZA LTDA",
+    "valor": 1159.7,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "2783",
+        "desc": "TRENA 5M",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 18.0,
+        "total": 270.0
+      },
+      {
+        "cod": "2779",
+        "desc": "TRENA 10M",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 27.0,
+        "total": 135.0
+      },
+      {
+        "cod": "1008",
+        "desc": "DISCO DIAM SEGMENTADO 20X110MM",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 11.5,
+        "total": 575.0
+      },
+      {
+        "cod": "74",
+        "desc": "ADESIVO PVC 850G",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 59.9,
+        "total": 179.7
+      }
+    ]
+  },
+  {
+    "nf": "000.003.078",
+    "data": "02/12/2026",
+    "pedido": "33022",
+    "pedido_interno": "6502",
+    "cliente": "SAGA ENGENHARIA LTDA",
+    "valor": 1619.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "992",
+        "desc": "DISCO CORTE 7 1.6MM",
+        "un": "UN",
+        "qtd": 40,
+        "unit": 6.5,
+        "total": 260.0
+      },
+      {
+        "cod": "1008",
+        "desc": "DISCO DIAM SEGMENTADO 20X110MM",
+        "un": "UN",
+        "qtd": 60,
+        "unit": 11.5,
+        "total": 690.0
+      },
+      {
+        "cod": "1667",
+        "desc": "LONA 8X100",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 669.0,
+        "total": 669.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.077",
+    "data": "02/12/2026",
+    "pedido": "30691",
+    "pedido_interno": "6500",
+    "cliente": "GENERAL PLAZA LTDA",
+    "valor": 1159.7,
+    "status": "Cancelado",
+    "itens": [
+      {
+        "cod": "74",
+        "desc": "ADESIVO PVC 850G",
+        "un": "UN",
+        "qtd": 3,
+        "unit": 59.9,
+        "total": 179.7
+      },
+      {
+        "cod": "2783",
+        "desc": "TRENA 5M",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 18.0,
+        "total": 270.0
+      },
+      {
+        "cod": "2779",
+        "desc": "TRENA 10M",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 27.0,
+        "total": 135.0
+      },
+      {
+        "cod": "1008",
+        "desc": "DISCO DIAM SEGMENTADO 20X110MM",
+        "un": "UN",
+        "qtd": 50,
+        "unit": 11.5,
+        "total": 575.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.076",
+    "data": "02/12/2026",
+    "pedido": "30675",
+    "pedido_interno": "6498",
+    "cliente": "GENERAL PLAZA LTDA",
+    "valor": 1357.2,
+    "status": "Cancelado",
+    "itens": [
+      {
+        "cod": "2254",
+        "desc": "PRUMO DE FACE 500G",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 39.9,
+        "total": 399.0
+      },
+      {
+        "cod": "2587",
+        "desc": "TALHADEIRA SDS PLUS 14x250MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 15.9,
+        "total": 238.5
+      },
+      {
+        "cod": "3121",
+        "desc": "COLHER DE PEDREIRO",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 15.9,
+        "total": 159.0
+      },
+      {
+        "cod": "1883",
+        "desc": "MASSEIRA 20L",
+        "un": "UN",
+        "qtd": 18,
+        "unit": 17.9,
+        "total": 322.2
+      },
+      {
+        "cod": "2185",
+        "desc": "PONTEIRO SDS PLUS 14X250MM",
+        "un": "UN",
+        "qtd": 15,
+        "unit": 15.9,
+        "total": 238.5
+      }
+    ]
+  },
+  {
+    "nf": "000.003.075",
+    "data": "01/12/2026",
+    "pedido": "25382",
+    "pedido_interno": "6495",
+    "cliente": "TOCANTINS PARTICIPACOES E EMPREENDIMENTOS LTD",
+    "valor": 636.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "2510",
+        "desc": "SIKADUR 1KG",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 106.0,
+        "total": 636.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.074",
+    "data": "01/12/2026",
+    "pedido": "2749",
+    "pedido_interno": "6492",
+    "cliente": "MARX CONSTRUCAO E INCORPORACAO LTDA",
+    "valor": 599.99,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1663",
+        "desc": "LONA 4X100",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 599.99,
+        "total": 599.99
+      }
+    ]
+  },
+  {
+    "nf": "000.003.073",
+    "data": "01/12/2026",
+    "pedido": "2026NE3934",
+    "pedido_interno": "6490",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 64.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "4090",
+        "desc": "FITA",
+        "un": "UN",
+        "qtd": 8,
+        "unit": 8.0,
+        "total": 64.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.072",
+    "data": "01/12/2026",
+    "pedido": "2026NE3669",
+    "pedido_interno": "6488",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 185.0,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "4090",
+        "desc": "FITA",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 8.0,
+        "total": 80.0
+      },
+      {
+        "cod": "1477",
+        "desc": "JOGO CHAVE PHILLIPS",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 48.0,
+        "total": 48.0
+      },
+      {
+        "cod": "4085",
+        "desc": "BROCA",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 13.0,
+        "total": 13.0
+      },
+      {
+        "cod": "109",
+        "desc": "ALICATE CORTE",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 21.0,
+        "total": 21.0
+      },
+      {
+        "cod": "102",
+        "desc": "ALICATE BICO",
+        "un": "UN",
+        "qtd": 1,
+        "unit": 23.0,
+        "total": 23.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.071",
+    "data": "01/12/2026",
+    "pedido": "2026NE4013",
+    "pedido_interno": "6485",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 183.7,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "3423",
+        "desc": "LAMPADA LED",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 3.0,
+        "total": 15.0
+      },
+      {
+        "cod": "4089",
+        "desc": "SOQUETE",
+        "un": "UN",
+        "qtd": 53,
+        "unit": 2.9,
+        "total": 153.7
+      },
+      {
+        "cod": "2160",
+        "desc": "PLUG 20A FEMEA",
+        "un": "UN",
+        "qtd": 5,
+        "unit": 3.0,
+        "total": 15.0
+      }
+    ]
+  },
+  {
+    "nf": "000.003.070",
+    "data": "01/12/2026",
+    "pedido": "2026NE3499",
+    "pedido_interno": "6486",
+    "cliente": "CENTRO INTENDÊNCIA DA MARINHA BELÉM",
+    "valor": 478.5,
+    "status": "Faturado",
+    "itens": [
+      {
+        "cod": "1477",
+        "desc": "JOGO CHAVE PHILLIPS",
+        "un": "UN",
+        "qtd": 6,
+        "unit": 48.0,
+        "total": 288.0
+      },
+      {
+        "cod": "4085",
+        "desc": "BROCA",
+        "un": "UN",
+        "qtd": 10,
+        "unit": 13.0,
+        "total": 130.0
+      },
+      {
+        "cod": "4088",
+        "desc": "DISCO DIAMANTADO",
+        "un": "UN",
+        "qtd": 11,
+        "unit": 5.5,
+        "total": 60.5
+      }
+    ]
+  }
+];
+
+function loadInitial() {
+  try {
+    const saved = localStorage.getItem('elite_ordens_v11');
+    if (saved) return JSON.parse(saved);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(INITIAL_DATA));
+}
+
+let data = loadInitial();
+let openSet = new Set();
+let editingIdx = null;
+
+function fmtBRL(v) {
+  return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function fmtNumInput(v) {
+  return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function parseNumStrict(str) {
+  if (typeof str === 'number') return isNaN(str) ? NaN : str;
+  if (str === null || str === undefined) return NaN;
+  let clean = String(str).replace(/R\$/g, '').trim();
+  if (!clean || !/\d/.test(clean)) return NaN;
+  if (clean.includes(',') && clean.includes('.')) {
+    clean = clean.replace(/\./g, '').replace(',', '.');
+  } else if (clean.includes(',')) {
+    clean = clean.replace(',', '.');
+  }
+  const n = parseFloat(clean);
+  return isNaN(n) ? NaN : n;
+}
+
+function parseNumBR(str) {
+  const n = parseNumStrict(str);
+  return isNaN(n) ? 0 : n;
+}
+
+function save() {
+  try {
+    localStorage.setItem('elite_ordens_v11', JSON.stringify(data));
+  } catch (e) {}
+  if (typeof scheduleRemotePush === 'function') scheduleRemotePush();
+}
+
+function resetStorage() {
+  try { localStorage.removeItem('elite_ordens_v11'); } catch (e) {}
+  data = JSON.parse(JSON.stringify(INITIAL_DATA));
+  openSet.clear();
+  render();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pedidos_ordens_backup.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function handleJSONFileUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    try {
+      const parsed = JSON.parse(String(evt.target.result || ''));
+      if (!Array.isArray(parsed)) {
+        alert('Arquivo JSON inválido: o backup deve conter uma lista de pedidos/notas.');
+        return;
+      }
+      const validItems = parsed.filter(item => item && typeof item === 'object' && ('pedido' in item || 'nf' in item || 'cliente' in item));
+      if (validItems.length === 0 && parsed.length > 0) {
+        alert('O arquivo JSON não parece ser um backup válido do Controle de Ordens.');
+        return;
+      }
+      const replaceMode = confirm(
+        'Arquivo "' + file.name + '" lido com ' + validItems.length + ' registro(s).\n\n' +
+        '• OK = Substituir a lista atual pelos dados deste backup.\n' +
+        '• Cancelar = Mesclar (adicionar os registros do backup sem apagar os atuais).'
+      );
+      if (replaceMode) {
+        data = validItems;
+      } else {
+        data = [...validItems, ...data];
+      }
+      openSet.clear();
+      save();
+      render();
+      alert('Backup importado com sucesso! Total na lista: ' + data.length + ' registro(s).');
+    } catch (err) {
+      alert('Erro ao ler o arquivo JSON. Verifique se o arquivo não está corrompido.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function appendQuickItem(prefix, targetTextareaId) {
+  const cod = (document.getElementById(prefix + '-cod').value || '').trim() || '-';
+  const desc = (document.getElementById(prefix + '-desc').value || '').trim();
+  const un = (document.getElementById(prefix + '-un').value || '').trim() || 'UN';
+  const qtdRaw = (document.getElementById(prefix + '-qtd').value || '').trim();
+  const unitRaw = (document.getElementById(prefix + '-unit').value || '').trim();
+
+  if (!desc) {
+    alert('Digite a descrição do produto.');
+    document.getElementById(prefix + '-desc').focus();
+    return;
+  }
+
+  const qtd = qtdRaw ? (parseNumBR(qtdRaw) || 1) : 1;
+  const unit = unitRaw ? parseNumBR(unitRaw) : 0;
+  const line = `${cod} | ${desc} | ${un} | ${String(qtd).replace('.', ',')} | ${fmtNumInput(unit)}`;
+
+  const ta = document.getElementById(targetTextareaId);
+  const current = ta.value.trim();
+  ta.value = current ? (current + '\n' + line) : line;
+
+  document.getElementById(prefix + '-cod').value = '';
+  document.getElementById(prefix + '-desc').value = '';
+  document.getElementById(prefix + '-qtd').value = '';
+  document.getElementById(prefix + '-unit').value = '';
+  updateQuickPreview(prefix);
+  document.getElementById(prefix + '-desc').focus();
+}
+
+function updateQuickPreview(prefix) {
+  const mapPreview = {
+    'q-ord': 'q-order-preview',
+    'q-avu': 'q-avu-preview',
+    'q-orc': 'q-orc-preview'
+  };
+  const previewEl = document.getElementById(mapPreview[prefix]);
+  if (!previewEl) return;
+  const qtdVal = (document.getElementById(prefix + '-qtd').value || '').trim();
+  const unitVal = (document.getElementById(prefix + '-unit').value || '').trim();
+  const qtd = qtdVal ? (parseNumBR(qtdVal) || 0) : 0;
+  const unit = unitVal ? parseNumBR(unitVal) : 0;
+  previewEl.textContent = 'Subtotal item: ' + fmtBRL(qtd * unit);
+}
+
+function openModal() {
+  editingIdx = null;
+  document.getElementById('modal-title').textContent = 'Adicionar Pedido ou Nota Fiscal com Itens';
+  document.getElementById('modal-desc').textContent = 'Preencha os dados principais e cole os itens (do Excel, sistema ou XML de NF-e). Se o valor total não for digitado, ele calcula automaticamente pela soma dos itens.';
+  document.getElementById('btn-save-order').textContent = 'Salvar na Lista';
+  document.getElementById('imp-ordem').value = '';
+  document.getElementById('imp-nf').value = '';
+  document.getElementById('imp-data').value = new Date().toLocaleDateString('pt-BR');
+  document.getElementById('imp-status').value = 'Pendente';
+  document.getElementById('imp-cliente').value = '';
+  document.getElementById('imp-cnpj').value = '';
+  document.getElementById('imp-endereco').value = '';
+  document.getElementById('imp-valor').value = '';
+  document.getElementById('imp-infcpl').value = '';
+  document.getElementById('imp-raw').value = '';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+  editingIdx = null;
+  document.getElementById('modal').classList.remove('open');
+}
+
+function startNewMonth() {
+  const label = prompt('Informe a referência do mês que está encerrando (ex: 12-2026 ou Dezembro-2026):', '12-2026');
+  if (label === null) return;
+  const cleanLabel = label.trim() || 'mes_anterior';
+  const keepPending = confirm(
+    'Deseja manter os pedidos Pendentes ou Em análise no novo mês?\n\n' +
+    '• OK = Leva Pendentes / Em análise para o novo mês e zera o restante (após baixar o backup do mês anterior).\n' +
+    '• Cancelar = Zera todos os pedidos para começar o novo mês limpo (após baixar o backup do mês anterior).'
+  );
+
+  // 1. Export backup of current month automatically
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'backup_ordens_' + cleanLabel.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  // 2. Start next month list
+  if (keepPending) {
+    data = data.filter(o => o.status === 'Pendente' || o.status === 'Em análise');
+  } else {
+    data = [];
+  }
+  openSet.clear();
+  save();
+  render();
+  alert(
+    'Mês "' + cleanLabel + '" encerrado e backup salvo!\n' +
+    (keepPending
+      ? 'Pedidos Pendentes / Em análise foram mantidos para o novo mês.'
+      : 'Lista zerada para começar o novo mês.')
+  );
+}
+
+function formatItemsToText(itens) {
+  if (!Array.isArray(itens) || itens.length === 0) return '';
+  return itens.map(i => {
+    const cod = i.cod || '-';
+    const desc = i.desc || '';
+    const un = i.un || 'UN';
+    const qtd = i.qtd != null ? String(i.qtd).replace('.', ',') : '1';
+    const unit = fmtNumInput(i.unit || 0);
+    return `${cod} | ${desc} | ${un} | ${qtd} | ${unit}`;
+  }).join('\n');
+}
+
+function parseItemsFromText(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return [];
+
+  if (trimmed.includes('<det') || trimmed.includes('<nfeProc') || trimmed.includes('<NFe')) {
+    try {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(trimmed, 'text/xml');
+      const allElems = xml.getElementsByTagName('*');
+      const dets = Array.from(allElems).filter(el => el.localName === 'det' || el.tagName === 'det');
+      const items = [];
+      for (let i = 0; i < dets.length; i++) {
+        const prod = Array.from(dets[i].getElementsByTagName('*')).find(el => el.localName === 'prod' || el.tagName === 'prod');
+        if (!prod) continue;
+        const getTag = (name) => {
+          const found = Array.from(prod.getElementsByTagName('*')).find(el => el.localName === name || el.tagName === name);
+          return found ? found.textContent : '';
+        };
+        const cod = (getTag('cProd') || '-').trim();
+        const desc = (getTag('xProd') || 'ITEM').trim();
+        const un = (getTag('uCom') || 'UN').trim();
+        const qtd = parseNumBR(getTag('qCom') || '1');
+        const unit = parseNumBR(getTag('vUnCom') || '0');
+        const total = parseNumBR(getTag('vProd') || String(qtd * unit));
+        items.push({ cod, desc, un, qtd, unit, total });
+      }
+      if (items.length > 0) return items;
+    } catch (err) {}
+  }
+
+  const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const items = [];
+  for (let line of lines) {
+    let parts = line.split(/\t|\||;/).map(p => p.trim());
+    while (parts.length > 0 && parts[parts.length - 1] === '') parts.pop();
+    while (parts.length > 0 && parts[0] === '') parts.shift();
+    if (parts.length >= 4) {
+      let cod = parts[0];
+      let desc = parts[1];
+      let un = 'UN', qtd = 1, unit = 0, total = 0;
+      if (parts.length >= 5 && isNaN(parseNumStrict(parts[2]))) {
+        un = parts[2];
+        qtd = parseNumBR(parts[3]) || 1;
+        unit = parseNumBR(parts[4]);
+        total = parts.length >= 6 ? parseNumBR(parts[5]) : +(qtd * unit).toFixed(2);
+      } else {
+        qtd = parseNumBR(parts[2]) || 1;
+        unit = parseNumBR(parts[3]);
+        total = parts.length >= 5 ? parseNumBR(parts[4]) : +(qtd * unit).toFixed(2);
+      }
+      items.push({ cod, desc, un, qtd, unit, total });
+    } else if (parts.length === 3) {
+      // Se o 2o campo for texto (unidade) e o 3o for quantidade sem valor unitário: DESC | UN | QTD
+      if (isNaN(parseNumStrict(parts[1])) && !isNaN(parseNumStrict(parts[2]))) {
+        const qtd = parseNumBR(parts[2]) || 1;
+        items.push({ cod: '-', desc: parts[0], un: parts[1] || 'UN', qtd, unit: 0, total: 0 });
+      } else {
+        const qtd = parseNumBR(parts[1]) || 1;
+        const unit = parseNumBR(parts[2]);
+        items.push({ cod: '-', desc: parts[0], un: 'UN', qtd, unit, total: +(qtd * unit).toFixed(2) });
+      }
+    } else if (parts.length === 2) {
+      // Ex: "LUVA 25MM | 5" (descrição e quantidade, valor 0)
+      const qtd = parseNumBR(parts[1]) || 1;
+      items.push({ cod: '-', desc: parts[0], un: 'UN', qtd, unit: 0, total: 0 });
+    }
+  }
+  return items;
+}
+
+function extractInfCplFromRaw(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+
+  // 1. XML observacoes (<infCpl>, <infFisco>, <obsCont>, <obsFisco>)
+  if (trimmed.includes('<infCpl') || trimmed.includes('<infAdic') || trimmed.includes('<obsCont') || trimmed.includes('<infFisco')) {
+    try {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(trimmed, 'text/xml');
+      const allElems = Array.from(xml.getElementsByTagName('*'));
+      const parts = [];
+      allElems.filter(el => el.localName === 'infCpl' || el.tagName === 'infCpl').forEach(el => {
+        const t = (el.textContent || '').trim();
+        if (t) parts.push(t);
+      });
+      allElems.filter(el => el.localName === 'obsCont' || el.tagName === 'obsCont').forEach(el => {
+        const xCampo = (el.getAttribute('xCampo') || '').trim();
+        const xTextoEl = Array.from(el.getElementsByTagName('*')).find(c => c.localName === 'xTexto' || c.tagName === 'xTexto');
+        const txt = (xTextoEl ? xTextoEl.textContent : el.textContent || '').trim();
+        if (txt) parts.push((xCampo ? xCampo + ': ' : '') + txt);
+      });
+      allElems.filter(el => el.localName === 'infFisco' || el.tagName === 'infFisco').forEach(el => {
+        const t = (el.textContent || '').trim();
+        if (t) parts.push('Fisco: ' + t);
+      });
+      const joined = Array.from(new Set(parts)).join('\n').trim();
+      if (joined) return joined;
+    } catch (e) {}
+  }
+
+  // 2. Texto copiado de DANFE / PDF / Sistema ("INFORMAÇÕES COMPLEMENTARES")
+  const match = trimmed.match(/(?:INFORMA[ÇC][ÕO]ES\s+COMPLEMENTARES|INF\.?\s*COMPLEMENTARES)\s*:?\s*([\s\S]+?)(?:\n\s*(?:RESERVADO\s+AO\s+FISCO|DADOS\s+ADICIONAIS|ISSQN|C[ÁA]LCULO\s+DO\s+ISSQN|$))/i);
+  if (match && match[1]) {
+    const cleaned = match[1].trim();
+    if (cleaned && cleaned.length > 2) return cleaned;
+  }
+
+  return '';
+}
+
+function formatNFeNumber(numStr) {
+  const digits = String(numStr || '').replace(/\D/g, '');
+  if (!digits) return numStr || '';
+  const padded = digits.padStart(9, '0');
+  return padded.replace(/(\d{3})(\d{3})(\d{3})/, '$1.$2.$3');
+}
+
+function handleXMLFileUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const xmlText = String(evt.target.result || '');
+    if (!xmlText.trim()) return;
+    try {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(xmlText, 'text/xml');
+      const allElems = Array.from(xml.getElementsByTagName('*'));
+      const findFirst = (parent, name) => {
+        const list = Array.from((parent || xml).getElementsByTagName('*'));
+        return list.find(el => el.localName === name || el.tagName === name);
+      };
+
+      const ide = findFirst(xml, 'ide');
+      const dest = findFirst(xml, 'dest');
+      const total = findFirst(xml, 'ICMSTot');
+      const compra = findFirst(xml, 'compra');
+
+      const nNFEl = ide ? findFirst(ide, 'nNF') : null;
+      const dhEmiEl = ide ? (findFirst(ide, 'dhEmi') || findFirst(ide, 'dEmi')) : null;
+      const xNomeDestEl = dest ? findFirst(dest, 'xNome') : null;
+      const cnpjDestEl = dest ? (findFirst(dest, 'CNPJ') || findFirst(dest, 'CPF')) : null;
+      const enderDestEl = dest ? findFirst(dest, 'enderDest') : null;
+      const vNFEl = total ? findFirst(total, 'vNF') : null;
+
+      // Coleta observacoes de <infCpl>, <infFisco>, <obsCont> e <obsFisco>
+      const infAdic = findFirst(xml, 'infAdic');
+      const scopeEl = infAdic || xml;
+      const getAllByLocal = (parent, name) => Array.from((parent || xml).getElementsByTagName('*')).filter(el => el.localName === name || el.tagName === name);
+
+      const obsParts = [];
+      getAllByLocal(scopeEl, 'infCpl').forEach(el => {
+        const t = (el.textContent || '').trim();
+        if (t) obsParts.push(t);
+      });
+      getAllByLocal(scopeEl, 'obsCont').forEach(el => {
+        const xCampo = (el.getAttribute('xCampo') || '').trim();
+        const xTextoEl = findFirst(el, 'xTexto');
+        const txt = (xTextoEl ? xTextoEl.textContent : el.textContent || '').trim();
+        if (txt) obsParts.push((xCampo ? xCampo + ': ' : '') + txt);
+      });
+      getAllByLocal(scopeEl, 'infFisco').forEach(el => {
+        const t = (el.textContent || '').trim();
+        if (t) obsParts.push('Fisco: ' + t);
+      });
+      getAllByLocal(scopeEl, 'obsFisco').forEach(el => {
+        const xCampo = (el.getAttribute('xCampo') || '').trim();
+        const xTextoEl = findFirst(el, 'xTexto');
+        const txt = (xTextoEl ? xTextoEl.textContent : el.textContent || '').trim();
+        if (txt) obsParts.push((xCampo ? 'Fisco ' + (xCampo ? xCampo + ': ' : '') : 'Fisco: ') + txt);
+      });
+
+      const infCplText = Array.from(new Set(obsParts)).join('\n').trim();
+
+      // Ordem de Compra: procura em <compra><xPed>, depois em <det><prod><xPed>, depois no texto das observacoes
+      let xPed = '';
+      const compraPedEl = compra ? findFirst(compra, 'xPed') : null;
+      if (compraPedEl && compraPedEl.textContent.trim()) {
+        xPed = compraPedEl.textContent.trim();
+      } else {
+        const detPedEl = findFirst(xml, 'xPed');
+        if (detPedEl && detPedEl.textContent.trim()) xPed = detPedEl.textContent.trim();
+      }
+
+      if (!xPed && infCplText) {
+        const pedMatch = infCplText.match(/(?:PEDIDO|ORDEM\s*DE\s*COMPRA|O\.?C\.?|EMPENHO|N[EÉ])\s*[:#º°\-]?\s*([A-Z0-9\-\/]+)/i);
+        if (pedMatch && pedMatch[1]) xPed = pedMatch[1].trim();
+      }
+      if (!xPed && infCplText) {
+        const pedMatch = infCplText.match(/(?:PEDIDO|ORDEM\s*DE\s*COMPRA|O\.?C\.?)\s*[:#º°\-]?\s*([A-Z0-9\-\/]+)/i);
+        if (pedMatch && pedMatch[1]) xPed = pedMatch[1].trim();
+      }
+
+      if (nNFEl && nNFEl.textContent.trim()) {
+        document.getElementById('imp-nf').value = formatNFeNumber(nNFEl.textContent.trim());
+      }
+      if (dhEmiEl && dhEmiEl.textContent.trim()) {
+        const iso = dhEmiEl.textContent.trim().slice(0, 10); // YYYY-MM-DD
+        const parts = iso.split('-');
+        if (parts.length === 3) {
+          document.getElementById('imp-data').value = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+      }
+      let destNome = '';
+      let destCnpj = '';
+      let destEnd = '';
+      if (xNomeDestEl && xNomeDestEl.textContent.trim()) {
+        destNome = xNomeDestEl.textContent.trim();
+        document.getElementById('imp-cliente').value = destNome;
+      }
+      if (cnpjDestEl && cnpjDestEl.textContent.trim()) {
+        destCnpj = formatCnpjOrCpf(cnpjDestEl.textContent.trim());
+        document.getElementById('imp-cnpj').value = destCnpj;
+      }
+      if (enderDestEl) {
+        destEnd = buildAddressFromXmlEnder(enderDestEl, findFirst);
+        if (destEnd) document.getElementById('imp-endereco').value = destEnd;
+      }
+      if (destNome) {
+        upsertClients([{ nome: destNome, cnpj: destCnpj, endereco: destEnd }]);
+      }
+      if (xPed) {
+        document.getElementById('imp-ordem').value = xPed;
+      }
+      if (vNFEl && vNFEl.textContent.trim()) {
+        document.getElementById('imp-valor').value = fmtNumInput(parseNumBR(vNFEl.textContent.trim()));
+      }
+      document.getElementById('imp-status').value = 'Faturado';
+      if (infCplText) {
+        document.getElementById('imp-infcpl').value = infCplText;
+      }
+
+      const itens = parseItemsFromText(xmlText);
+      document.getElementById('imp-raw').value = formatItemsToText(itens);
+    } catch (err) {
+      alert('Não foi possível ler o arquivo XML da NF-e.');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function importOrder() {
+  flushPendingQuickItem('q-ord', 'imp-raw');
+  const ordem = document.getElementById('imp-ordem').value.trim();
+  const nf = document.getElementById('imp-nf').value.trim() || 'SEM NF';
+  const dataEmissao = document.getElementById('imp-data').value.trim() || new Date().toLocaleDateString('pt-BR');
+  const cliente = document.getElementById('imp-cliente').value.trim();
+  const cnpjInput = document.getElementById('imp-cnpj').value.trim();
+  const enderecoInput = document.getElementById('imp-endereco').value.trim();
+  const status = document.getElementById('imp-status').value;
+  const raw = document.getElementById('imp-raw').value;
+  const valorInput = parseNumBR(document.getElementById('imp-valor').value);
+  let infCpl = document.getElementById('imp-infcpl').value.trim();
+  if (!infCpl) {
+    infCpl = extractInfCplFromRaw(raw);
+  }
+
+  if (!ordem || !cliente) {
+    alert('Preencha ao menos a Ordem de Compra e o Cliente.');
+    return;
+  }
+
+  const itens = parseItemsFromText(raw);
+  const calcTotal = +itens.reduce((acc, i) => acc + i.total, 0).toFixed(2);
+  const valorFinal = valorInput > 0 ? valorInput : calcTotal;
+  const matchedCli = findClientByName(cliente);
+  const cnpjFinal = cnpjInput || (matchedCli && matchedCli.cnpj) || '';
+  const enderecoFinal = enderecoInput || (matchedCli && matchedCli.endereco) || '';
+  if (cliente) {
+    upsertClients([{ nome: cliente, cnpj: cnpjFinal, endereco: enderecoFinal }]);
+  }
+
+  if (editingIdx !== null && data[editingIdx]) {
+    const existing = data[editingIdx];
+    data[editingIdx] = {
+      ...existing,
+      nf,
+      data: dataEmissao,
+      pedido: ordem,
+      cliente,
+      cnpj: cnpjFinal || existing.cnpj || '',
+      endereco: enderecoFinal || existing.endereco || '',
+      valor: valorFinal,
+      status,
+      infCpl,
+      itens
+    };
+    openSet.add(editingIdx + '_' + nf);
+  } else {
+    data.unshift({
+      nf,
+      data: dataEmissao,
+      pedido: ordem,
+      cliente,
+      cnpj: cnpjFinal,
+      endereco: enderecoFinal,
+      valor: valorFinal,
+      status,
+      infCpl,
+      itens
+    });
+    openSet.add('0_' + nf);
+  }
+
+  save();
+  document.getElementById('imp-ordem').value = '';
+  document.getElementById('imp-nf').value = '';
+  document.getElementById('imp-cliente').value = '';
+  document.getElementById('imp-cnpj').value = '';
+  document.getElementById('imp-endereco').value = '';
+  document.getElementById('imp-valor').value = '';
+  document.getElementById('imp-infcpl').value = '';
+  document.getElementById('imp-raw').value = '';
+  closeModal();
+  render();
+}
+
+function toggleRow(key) {
+  if (openSet.has(key)) openSet.delete(key);
+  else openSet.add(key);
+  render();
+}
+
+function toggleAll(expand) {
+  if (expand) data.forEach((o, idx) => openSet.add(idx + '_' + o.nf));
+  else openSet.clear();
+  render();
+}
+
+function openPrintableDoc(docHtml, fallbackName) {
+  const win = window.open('', '_blank');
+  if (win) {
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+  } else {
+    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+}
+
+function gerarRelatorioFaturamento() {
+  const hoje = new Date();
+  const dataAtual = hoje.toLocaleDateString('pt-BR');
+  const horaAtual = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  const faturados = data.filter(o => o.status === 'Faturado' || o.status === 'Entregue');
+  const totalFaturado = faturados.reduce((acc, o) => acc + Number(o.valor || 0), 0);
+  const totalCancelado = data.filter(o => o.status === 'Cancelado').reduce((acc, o) => acc + Number(o.valor || 0), 0);
+  const totalPendente = data.filter(o => o.status === 'Pendente' || o.status === 'Em análise').reduce((acc, o) => acc + Number(o.valor || 0), 0);
+
+  // Agrupamento por cliente (Faturados + Entregues)
+  const porClienteMap = {};
+  faturados.forEach(o => {
+    const cli = o.cliente || 'Sem Cliente';
+    if (!porClienteMap[cli]) {
+      porClienteMap[cli] = { cliente: cli, qtdNfs: 0, total: 0 };
+    }
+    porClienteMap[cli].qtdNfs += 1;
+    porClienteMap[cli].total += Number(o.valor || 0);
+  });
+  const porCliente = Object.values(porClienteMap).sort((a, b) => b.total - a.total);
+
+  const linhasNfs = faturados.map((o, i) => `
+    <tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td><strong>${o.nf || '-'}</strong></td>
+      <td>${o.data || '-'}</td>
+      <td>${o.pedido || '-'}</td>
+      <td>${o.cliente || '-'}</td>
+      <td style="text-align:center;">${o.status || '-'}</td>
+      <td style="text-align:right;font-weight:600;">${fmtBRL(o.valor)}</td>
+    </tr>
+  `).join('');
+
+  const linhasClientes = porCliente.map((c, i) => `
+    <tr>
+      <td style="text-align:center;">${i + 1}</td>
+      <td>${c.cliente}</td>
+      <td style="text-align:center;">${c.qtdNfs}</td>
+      <td style="text-align:right;font-weight:600;">${fmtBRL(c.total)}</td>
+    </tr>
+  `).join('');
+
+  const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Relatório de Faturamento - ELITE FIX</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  body { margin: 0; padding: 20px; background: #fff; }
+  .sheet { max-width: 860px; margin: 0 auto; border: 1.5px solid #1B365D; border-radius: 6px; padding: 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1B365D; padding-bottom: 12px; margin-bottom: 14px; }
+  .company h2 { margin: 0 0 4px 0; font-size: 18px; color: #1B365D; }
+  .company p { margin: 0; font-size: 11.5px; color: #475569; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 17px; color: #1B365D; text-transform: uppercase; }
+  .doc-title span { display: inline-block; margin-top: 4px; font-size: 11px; color: #475569; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; padding: 10px; }
+  .kpi small { display: block; font-size: 10.5px; color: #475569; text-transform: uppercase; font-weight: bold; }
+  .kpi strong { display: block; font-size: 15px; margin-top: 4px; }
+  h3 { margin: 14px 0 8px 0; font-size: 13.5px; color: #1B365D; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5px; }
+  th { background: #1B365D; color: #fff; padding: 7px 8px; text-align: left; font-size: 10.5px; text-transform: uppercase; }
+  td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .total-box { display: flex; justify-content: space-between; background: #dcfce7; border: 1px solid #86efac; color: #14532d; padding: 10px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; margin-bottom: 14px; }
+  .no-print { text-align: right; max-width: 860px; margin: 0 auto 12px auto; }
+  .btn-print { background: #0f766e; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  @media print { .no-print { display: none; } body { padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF do Relatório</button>
+  </div>
+  <div class="sheet">
+    <div class="top-bar">
+      <div class="company">
+        <h2>ELITE FIX COMÉRCIO E SERVIÇOS LTDA</h2>
+        <p>Demonstrativo Consolidado de Faturamento e Notas Fiscais</p>
+      </div>
+      <div class="doc-title">
+        <h1>Relatório de Faturamento</h1>
+        <span>Emitido em ${dataAtual} às ${horaAtual}</span>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi"><small>NFs Faturadas/Entregues</small><strong style="color:#166534;">${faturados.length}</strong></div>
+      <div class="kpi"><small>Total Faturado</small><strong style="color:#166534;">${fmtBRL(totalFaturado)}</strong></div>
+      <div class="kpi"><small>Pendente / Em Análise</small><strong style="color:#92400e;">${fmtBRL(totalPendente)}</strong></div>
+      <div class="kpi"><small>Cancelados</small><strong style="color:#991b1b;">${fmtBRL(totalCancelado)}</strong></div>
+    </div>
+
+    <h3>Resumo por Cliente (Faturados / Entregues)</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">#</th>
+          <th>Cliente</th>
+          <th style="width:90px;text-align:center;">Qtd. NFs</th>
+          <th style="width:130px;text-align:right;">Valor Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasClientes || '<tr><td colspan="4" style="text-align:center;color:#64748b;">Nenhum registro faturado.</td></tr>'}
+      </tbody>
+    </table>
+
+    <h3>Detalhamento das Notas Fiscais Faturadas / Entregues</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">#</th>
+          <th style="width:110px;">Nota Fiscal</th>
+          <th style="width:88px;">Emissão</th>
+          <th style="width:115px;">Pedido / OC</th>
+          <th>Cliente</th>
+          <th style="width:95px;text-align:center;">Status</th>
+          <th style="width:120px;text-align:right;">Valor</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasNfs || '<tr><td colspan="7" style="text-align:center;color:#64748b;">Nenhuma nota fiscal faturada no período.</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="total-box">
+      <span>TOTAL GERAL FATURADO (${faturados.length} notas/pedidos):</span>
+      <span>${fmtBRL(totalFaturado)}</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  openPrintableDoc(docHtml, 'relatorio_faturamento.html');
+}
+
+function imprimirNotaFiscal(idx) {
+  const o = data[idx];
+  if (!o) return;
+
+  const hoje = new Date();
+  const dataAtual = hoje.toLocaleDateString('pt-BR');
+  const horaAtual = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const itens = o.itens || [];
+  const totalCalc = itens.reduce((acc, i) => acc + Number(i.total || 0), 0);
+  const valorExibido = Number(o.valor || 0) > 0 ? Number(o.valor) : totalCalc;
+
+  const linhasItens = itens.map((item, n) => `
+    <tr>
+      <td style="text-align:center;">${n + 1}</td>
+      <td style="text-align:center;">${item.cod || '-'}</td>
+      <td>${item.desc || ''}</td>
+      <td style="text-align:center;">${item.un || 'UN'}</td>
+      <td style="text-align:right;">${Number(item.qtd || 0).toLocaleString('pt-BR')}</td>
+      <td style="text-align:right;">${fmtBRL(item.unit || 0)}</td>
+      <td style="text-align:right;font-weight:600;">${fmtBRL(item.total || 0)}</td>
+    </tr>
+  `).join('');
+
+  const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Nota Fiscal ${o.nf || ''} - Pedido ${o.pedido}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  body { margin: 0; padding: 20px; background: #fff; }
+  .sheet { max-width: 820px; margin: 0 auto; border: 1.5px solid #1B365D; border-radius: 6px; padding: 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1B365D; padding-bottom: 12px; margin-bottom: 14px; }
+  .company h2 { margin: 0 0 4px 0; font-size: 18px; color: #1B365D; }
+  .company p { margin: 0; font-size: 11.5px; color: #475569; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 17px; color: #1B365D; text-transform: uppercase; }
+  .doc-title span { display: inline-block; margin-top: 4px; font-size: 11px; color: #475569; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 12px; margin-bottom: 14px; font-size: 12.5px; }
+  .info-grid div strong { color: #1B365D; }
+  .full-row { grid-column: span 2; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  th { background: #1B365D; color: #fff; padding: 8px 8px; text-align: left; font-size: 11px; text-transform: uppercase; }
+  td { border: 1px solid #cbd5e1; padding: 7px 8px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .total-bar { display: flex; justify-content: space-between; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 10px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; margin-bottom: 14px; }
+  .obs-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; }
+  .obs-box strong { color: #1B365D; display: block; margin-bottom: 4px; }
+  .disclaimer { font-size: 11px; color: #64748b; text-align: center; margin-top: 10px; }
+  .no-print { text-align: right; max-width: 820px; margin: 0 auto 12px auto; }
+  .btn-print { background: #4338ca; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  @media print { .no-print { display: none; } body { padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF da Nota Fiscal</button>
+  </div>
+  <div class="sheet">
+    <div class="top-bar">
+      <div class="company">
+        <h2>ELITE FIX COMÉRCIO E SERVIÇOS LTDA</h2>
+        <p>Espelho / Demonstrativo de Nota Fiscal e Itens</p>
+      </div>
+      <div class="doc-title">
+        <h1>NF-e: ${o.nf || 'Pendente'}</h1>
+        <span>Impresso em ${dataAtual} às ${horaAtual}</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="full-row"><strong>Cliente / Destinatário:</strong> ${o.cliente || '-'}</div>
+      <div><strong>Número da Nota Fiscal:</strong> ${o.nf || 'Pendente'}</div>
+      <div><strong>Ordem de Compra / Pedido:</strong> ${o.pedido || '-'}</div>
+      <div><strong>Data de Emissão:</strong> ${o.data || '-'}</div>
+      <div><strong>Status:</strong> ${o.status || '-'}</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">Item</th>
+          <th style="width:72px;text-align:center;">Cód.</th>
+          <th>Descrição do Produto / Serviço</th>
+          <th style="width:55px;text-align:center;">Unid.</th>
+          <th style="width:72px;text-align:right;">Qtd.</th>
+          <th style="width:95px;text-align:right;">Vlr. Unit.</th>
+          <th style="width:105px;text-align:right;">Vlr. Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasItens || '<tr><td colspan="7" style="text-align:center;color:#64748b;">Nenhum item listado neste documento.</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="total-bar">
+      <span>Total de Itens: ${itens.length}</span>
+      <span>Valor Total da Nota Fiscal: ${fmtBRL(valorExibido)}</span>
+    </div>
+
+    ${(o.infCpl && String(o.infCpl).trim()) ? `
+    <div class="obs-box">
+      <strong>Informações Complementares:</strong>
+      <div style="white-space:pre-line;">${String(o.infCpl).trim()}</div>
+    </div>` : ''}
+
+    <div class="disclaimer">
+      Documento auxiliar de conferência interna gerado pelo Controle de Ordens de Compra e Notas Fiscais.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  openPrintableDoc(docHtml, 'nota_fiscal_' + String(o.nf || o.pedido || 'doc').replace(/[^a-zA-Z0-9_-]/g, '_') + '.html');
+}
+
+function openStandaloneRomaneio() {
+  const hojeStr = new Date().toLocaleDateString('pt-BR');
+  document.getElementById('avu-cliente').value = '';
+  document.getElementById('avu-cnpj').value = '';
+  document.getElementById('avu-endereco').value = '';
+  document.getElementById('avu-pedido').value = 'AVULSO';
+  document.getElementById('avu-nf').value = 'AVULSO';
+  document.getElementById('avu-data').value = hojeStr;
+  document.getElementById('avu-infcpl').value = '';
+  document.getElementById('avu-raw').value = '';
+  document.getElementById('avulso-save-list').checked = false;
+  document.getElementById('modal-avulso').classList.add('open');
+}
+
+function closeStandaloneRomaneio() {
+  document.getElementById('modal-avulso').classList.remove('open');
+}
+
+function generateStandaloneRomaneio() {
+  flushPendingQuickItem('q-avu', 'avu-raw');
+  const cliente = document.getElementById('avu-cliente').value.trim();
+  const matchedAvuCli = findClientFlexible(cliente);
+  const cnpjRaw = document.getElementById('avu-cnpj').value.trim() || (matchedAvuCli && matchedAvuCli.cnpj) || '';
+  const cnpj = cnpjRaw ? formatCnpjOrCpf(cnpjRaw) : 'Não informado';
+  const endereco = document.getElementById('avu-endereco').value.trim() || (matchedAvuCli && matchedAvuCli.endereco) || 'Não informado';
+  const pedido = document.getElementById('avu-pedido').value.trim() || 'AVULSO';
+  const nf = document.getElementById('avu-nf').value.trim() || 'AVULSO';
+  const dataEmissao = document.getElementById('avu-data').value.trim() || new Date().toLocaleDateString('pt-BR');
+  const infCpl = document.getElementById('avu-infcpl').value.trim();
+  const raw = document.getElementById('avu-raw').value;
+  const saveToList = document.getElementById('avulso-save-list').checked;
+
+  if (!cliente) {
+    alert('Preencha ao menos o Cliente / Destinatário para gerar o romaneio avulso.');
+    return;
+  }
+
+  const itens = parseItemsFromText(raw);
+  const totalValor = +itens.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+
+  const avulsoOrder = {
+    nf,
+    data: dataEmissao,
+    pedido,
+    cliente,
+    cnpj,
+    endereco,
+    valor: totalValor,
+    status: 'Faturado',
+    infCpl,
+    itens
+  };
+  if (cliente) {
+    upsertClients([{ nome: cliente, cnpj, endereco }]);
+  }
+
+  if (saveToList) {
+    data.unshift({
+      ...avulsoOrder,
+      status: 'Pendente'
+    });
+    openSet.add('0_' + nf);
+    save();
+    render();
+  }
+
+  const hoje = new Date();
+  const dataAtual = hoje.toLocaleDateString('pt-BR');
+  const horaAtual = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const totalQtd = itens.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+
+  const linhasItens = itens.map((item, n) => `
+    <tr>
+      <td style="text-align:center;">${n + 1}</td>
+      <td style="text-align:center;">${item.cod || '-'}</td>
+      <td>${item.desc || ''}</td>
+      <td style="text-align:center;">${item.un || 'UN'}</td>
+      <td style="text-align:right;font-weight:600;">${Number(item.qtd || 0).toLocaleString('pt-BR')}</td>
+      <td style="text-align:center;width:70px;">[ &nbsp;&nbsp; ]</td>
+    </tr>
+  `).join('');
+
+  const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Romaneio Avulso - ${pedido}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  body { margin: 0; padding: 20px; background: #fff; }
+  .sheet { max-width: 800px; margin: 0 auto; border: 1.5px solid #1B365D; border-radius: 6px; padding: 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1B365D; padding-bottom: 12px; margin-bottom: 14px; }
+  .company h2 { margin: 0 0 4px 0; font-size: 18px; color: #1B365D; letter-spacing: 0.4px; }
+  .company p { margin: 0; font-size: 11.5px; color: #475569; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 17px; color: #1B365D; text-transform: uppercase; }
+  .doc-title span { display: inline-block; margin-top: 4px; font-size: 11px; color: #475569; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 12px; margin-bottom: 14px; font-size: 12.5px; }
+  .info-grid div strong { color: #1B365D; }
+  .full-row { grid-column: span 2; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  th { background: #1B365D; color: #fff; padding: 8px 8px; text-align: left; font-size: 11px; text-transform: uppercase; }
+  td { border: 1px solid #cbd5e1; padding: 7px 8px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .totals-bar { display: flex; justify-content: space-between; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 9px 12px; border-radius: 5px; font-size: 12.5px; font-weight: bold; margin-bottom: 14px; }
+  .obs-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 10px 12px; margin-bottom: 18px; font-size: 12px; min-height: 58px; }
+  .obs-box strong { color: #1B365D; display: block; margin-bottom: 4px; }
+  .receipt-text { font-size: 11.5px; color: #334155; margin-bottom: 28px; line-height: 1.45; }
+  .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; }
+  .sig-line { border-top: 1px solid #334155; padding-top: 6px; text-align: center; font-size: 11.5px; }
+  .sig-extra { margin-top: 18px; display: flex; justify-content: space-between; font-size: 11.5px; color: #334155; }
+  .no-print { text-align: right; max-width: 800px; margin: 0 auto 12px auto; }
+  .btn-print { background: #15803d; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  @media print { .no-print { display: none; } body { padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF do Romaneio Avulso</button>
+  </div>
+  <div class="sheet">
+    <div class="top-bar">
+      <div class="company">
+        <h2>ELITE FIX COMÉRCIO E SERVIÇOS LTDA</h2>
+        <p>Comércio de Materiais de Construção, Ferramentas, Elétrica e EPIs</p>
+      </div>
+      <div class="doc-title">
+        <h1>Romaneio Avulso</h1>
+        <span>Emitido em ${dataAtual} às ${horaAtual}</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="full-row"><strong>Cliente / Destinatário:</strong> ${cliente}</div>
+      <div><strong>CNPJ:</strong> ${cnpj || '-'}</div>
+      <div><strong>Referência / OC / Pedido:</strong> ${pedido}</div>
+      <div class="full-row"><strong>Endereço de Entrega:</strong> ${endereco || '-'}</div>
+      <div><strong>Nota Fiscal / Documento:</strong> ${nf}</div>
+      <div><strong>Data:</strong> ${dataEmissao} (Romaneio Avulso)</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">Item</th>
+          <th style="width:75px;text-align:center;">Cód.</th>
+          <th>Descrição do Material / Produto</th>
+          <th style="width:55px;text-align:center;">Unid.</th>
+          <th style="width:75px;text-align:right;">Qtd.</th>
+          <th style="width:70px;text-align:center;">Conferido</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasItens || '<tr><td colspan="6" style="text-align:center;color:#64748b;">Nenhum item listado neste romaneio avulso.</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="totals-bar">
+      <span>Total de Itens (linhas): ${itens.length}</span>
+      <span>Volume / Quantidade Total de Unidades: ${totalQtd.toLocaleString('pt-BR')}</span>
+    </div>
+
+    ${infCpl ? `
+    <div class="obs-box" style="background:#f0fdf4;border-color:#86efac;">
+      <strong style="color:#166534;">Informações Complementares:</strong>
+      <div contenteditable="true" style="outline:none;white-space:pre-line;color:#14532d;font-weight:500;">${infCpl}</div>
+    </div>` : ''}
+
+    <div class="obs-box">
+      <strong>Observações de Entrega / Local / Recebedor:</strong>
+      <div contenteditable="true" style="outline:none;min-height:28px;color:#475569;">Clique aqui para digitar observações antes de imprimir (opcional)...</div>
+    </div>
+
+    <div class="receipt-text">
+      Declaramos ter recebido os materiais discriminados neste romaneio em perfeitas condições e de acordo com a identificação acima.
+    </div>
+
+    <div class="signatures">
+      <div class="sig-line">
+        <strong>Entregador / Motorista</strong><br>
+        Nome / Assinatura
+      </div>
+      <div class="sig-line">
+        <strong>Recebedor / Conferente (Cliente)</strong><br>
+        Assinatura e Carimbo
+      </div>
+    </div>
+
+    <div class="sig-extra">
+      <span><strong>Nome legível:</strong> ________________________________________</span>
+      <span><strong>Doc. (RG/CPF):</strong> ___________________</span>
+      <span><strong>Data:</strong> ____/____/2026</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  closeStandaloneRomaneio();
+  openPrintableDoc(docHtml, 'romaneio_avulso_' + String(pedido).replace(/[^a-zA-Z0-9_-]/g, '_') + '.html');
+}
+
+function openQuoteModal() {
+  const hojeStr = new Date().toLocaleDateString('pt-BR');
+  document.getElementById('orc-cliente').value = '';
+  document.getElementById('orc-cnpj').value = '';
+  document.getElementById('orc-endereco').value = '';
+  document.getElementById('orc-numero').value = '';
+  document.getElementById('orc-validade').value = '10 dias';
+  document.getElementById('orc-data').value = hojeStr;
+  document.getElementById('orc-pagamento').value = '';
+  document.getElementById('orc-obs').value = '';
+  document.getElementById('orc-raw').value = '';
+  document.getElementById('orc-save-list').checked = false;
+  document.getElementById('modal-orcamento').classList.add('open');
+}
+
+function closeQuoteModal() {
+  document.getElementById('modal-orcamento').classList.remove('open');
+}
+
+function flushPendingQuickItem(prefix, targetTextareaId) {
+  const desc = (document.getElementById(prefix + '-desc').value || '').trim();
+  if (desc) {
+    appendQuickItem(prefix, targetTextareaId);
+  }
+}
+
+function generateQuote() {
+  flushPendingQuickItem('q-orc', 'orc-raw');
+  const cliente = document.getElementById('orc-cliente').value.trim();
+  const matchedOrcCli = findClientFlexible(cliente);
+  const cnpjRaw = document.getElementById('orc-cnpj').value.trim() || (matchedOrcCli && matchedOrcCli.cnpj) || '';
+  const cnpj = cnpjRaw ? formatCnpjOrCpf(cnpjRaw) : 'Não informado';
+  const endereco = document.getElementById('orc-endereco').value.trim() || (matchedOrcCli && matchedOrcCli.endereco) || 'Não informado';
+  if (cliente) {
+    upsertClients([{ nome: cliente, cnpj, endereco }]);
+  }
+  const numero = document.getElementById('orc-numero').value.trim() || 'ORÇAMENTO';
+  const validade = document.getElementById('orc-validade').value.trim() || '10 dias';
+  const dataEmissao = document.getElementById('orc-data').value.trim() || new Date().toLocaleDateString('pt-BR');
+  const pagamento = document.getElementById('orc-pagamento').value.trim();
+  const obs = document.getElementById('orc-obs').value.trim();
+  const raw = document.getElementById('orc-raw').value;
+  const saveToList = document.getElementById('orc-save-list').checked;
+
+  if (!cliente) {
+    alert('Preencha ao menos o Cliente / Destinatário para gerar o orçamento.');
+    return;
+  }
+
+  const itens = parseItemsFromText(raw);
+  const totalValor = +itens.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+  const totalQtd = itens.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+
+  if (saveToList) {
+    data.unshift({
+      nf: 'ORÇAMENTO',
+      data: dataEmissao,
+      pedido: numero,
+      cliente,
+      cnpj,
+      endereco,
+      valor: totalValor,
+      status: 'Pendente',
+      infCpl: [pagamento ? 'Pagamento: ' + pagamento : '', obs].filter(Boolean).join(' | '),
+      itens
+    });
+    openSet.add('0_ORÇAMENTO');
+    save();
+    render();
+  }
+
+  const hoje = new Date();
+  const dataAtual = hoje.toLocaleDateString('pt-BR');
+  const horaAtual = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  const linhasItens = itens.map((item, n) => `
+    <tr>
+      <td style="text-align:center;">${n + 1}</td>
+      <td style="text-align:center;">${item.cod || '-'}</td>
+      <td>${item.desc || ''}</td>
+      <td style="text-align:center;">${item.un || 'UN'}</td>
+      <td style="text-align:right;">${Number(item.qtd || 0).toLocaleString('pt-BR')}</td>
+      <td style="text-align:right;">${fmtBRL(item.unit || 0)}</td>
+      <td style="text-align:right;font-weight:600;">${fmtBRL(item.total || 0)}</td>
+    </tr>
+  `).join('');
+
+  const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Orçamento - ${numero}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  body { margin: 0; padding: 20px; background: #fff; }
+  .sheet { max-width: 820px; margin: 0 auto; border: 1.5px solid #1B365D; border-radius: 6px; padding: 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1B365D; padding-bottom: 12px; margin-bottom: 14px; }
+  .company h2 { margin: 0 0 4px 0; font-size: 18px; color: #1B365D; letter-spacing: 0.4px; }
+  .company p { margin: 0; font-size: 11.5px; color: #475569; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 17px; color: #b45309; text-transform: uppercase; }
+  .doc-title span { display: inline-block; margin-top: 4px; font-size: 11px; color: #475569; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 12px; margin-bottom: 14px; font-size: 12.5px; }
+  .info-grid div strong { color: #1B365D; }
+  .full-row { grid-column: span 2; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  th { background: #1B365D; color: #fff; padding: 8px 8px; text-align: left; font-size: 11px; text-transform: uppercase; }
+  td { border: 1px solid #cbd5e1; padding: 7px 8px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .totals-bar { display: flex; justify-content: space-between; background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; padding: 10px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; margin-bottom: 14px; }
+  .obs-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; }
+  .obs-box strong { color: #1B365D; display: block; margin-bottom: 4px; }
+  .footer-note { font-size: 11px; color: #64748b; text-align: center; margin-top: 12px; }
+  .no-print { text-align: right; max-width: 820px; margin: 0 auto 12px auto; }
+  .btn-print { background: #b45309; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  @media print { .no-print { display: none; } body { padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF do Orçamento</button>
+  </div>
+  <div class="sheet">
+    <div class="top-bar">
+      <div class="company">
+        <h2>ELITE FIX COMÉRCIO E SERVIÇOS LTDA</h2>
+        <p>Comércio de Materiais de Construção, Ferramentas, Elétrica e EPIs</p>
+      </div>
+      <div class="doc-title">
+        <h1>Orçamento: ${numero}</h1>
+        <span>Emitido em ${dataAtual} às ${horaAtual}</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="full-row"><strong>Cliente / Destinatário:</strong> ${cliente}</div>
+      <div><strong>CNPJ:</strong> ${cnpj || '-'}</div>
+      <div><strong>Referência / Orçamento:</strong> ${numero}</div>
+      <div class="full-row"><strong>Endereço:</strong> ${endereco || '-'}</div>
+      <div><strong>Data de Emissão:</strong> ${dataEmissao}</div>
+      <div><strong>Validade da Proposta:</strong> ${validade}</div>
+      <div class="full-row"><strong>Condição de Pagamento:</strong> ${pagamento || 'A combinar'}</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">Item</th>
+          <th style="width:72px;text-align:center;">Cód.</th>
+          <th>Descrição do Material / Produto</th>
+          <th style="width:55px;text-align:center;">Unid.</th>
+          <th style="width:72px;text-align:right;">Qtd.</th>
+          <th style="width:95px;text-align:right;">Vlr. Unit.</th>
+          <th style="width:105px;text-align:right;">Vlr. Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasItens || '<tr><td colspan="7" style="text-align:center;color:#64748b;">Nenhum item listado neste orçamento.</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="totals-bar">
+      <span>Itens: ${itens.length} | Volumes/Unid.: ${totalQtd.toLocaleString('pt-BR')}</span>
+      <span>VALOR TOTAL DO ORÇAMENTO: ${fmtBRL(totalValor)}</span>
+    </div>
+
+    ${obs ? `
+    <div class="obs-box">
+      <strong>Observações / Condições Gerais:</strong>
+      <div contenteditable="true" style="outline:none;white-space:pre-line;">${obs}</div>
+    </div>` : `
+    <div class="obs-box">
+      <strong>Observações / Condições Gerais:</strong>
+      <div contenteditable="true" style="outline:none;min-height:24px;color:#475569;">Clique aqui para adicionar observações antes de imprimir (opcional)...</div>
+    </div>`}
+
+    <div class="footer-note">
+      Orçamento comercial gerado pelo sistema de controle da ELITE FIX COMÉRCIO E SERVIÇOS LTDA.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  closeQuoteModal();
+  openPrintableDoc(docHtml, 'orcamento_' + String(numero).replace(/[^a-zA-Z0-9_-]/g, '_') + '.html');
+}
+
+function gerarRomaneio(idx) {
+  const o = data[idx];
+  if (!o) return;
+  const cliInfo = resolveOrderClientDetailsEnhanced(o);
+
+  const hoje = new Date();
+  const dataAtual = hoje.toLocaleDateString('pt-BR');
+  const horaAtual = hoje.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const itens = o.itens || [];
+  const totalQtd = itens.reduce((acc, i) => acc + Number(i.qtd || 0), 0);
+
+  const linhasItens = itens.map((item, n) => `
+    <tr>
+      <td style="text-align:center;">${n + 1}</td>
+      <td style="text-align:center;">${item.cod || '-'}</td>
+      <td>${item.desc || ''}</td>
+      <td style="text-align:center;">${item.un || 'UN'}</td>
+      <td style="text-align:right;font-weight:600;">${Number(item.qtd || 0).toLocaleString('pt-BR')}</td>
+      <td style="text-align:center;width:70px;">[ &nbsp;&nbsp; ]</td>
+    </tr>
+  `).join('');
+
+  const docHtml = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Romaneio de Entrega - Pedido ${o.pedido}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #111827; }
+  body { margin: 0; padding: 20px; background: #fff; }
+  .sheet { max-width: 800px; margin: 0 auto; border: 1.5px solid #1B365D; border-radius: 6px; padding: 20px; }
+  .top-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1B365D; padding-bottom: 12px; margin-bottom: 14px; }
+  .company h2 { margin: 0 0 4px 0; font-size: 18px; color: #1B365D; letter-spacing: 0.4px; }
+  .company p { margin: 0; font-size: 11.5px; color: #475569; }
+  .doc-title { text-align: right; }
+  .doc-title h1 { margin: 0; font-size: 17px; color: #1B365D; text-transform: uppercase; }
+  .doc-title span { display: inline-block; margin-top: 4px; font-size: 11px; color: #475569; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 12px; margin-bottom: 14px; font-size: 12.5px; }
+  .info-grid div strong { color: #1B365D; }
+  .full-row { grid-column: span 2; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  th { background: #1B365D; color: #fff; padding: 8px 8px; text-align: left; font-size: 11px; text-transform: uppercase; }
+  td { border: 1px solid #cbd5e1; padding: 7px 8px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .totals-bar { display: flex; justify-content: space-between; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 9px 12px; border-radius: 5px; font-size: 12.5px; font-weight: bold; margin-bottom: 14px; }
+  .obs-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 10px 12px; margin-bottom: 18px; font-size: 12px; min-height: 58px; }
+  .obs-box strong { color: #1B365D; display: block; margin-bottom: 4px; }
+  .receipt-text { font-size: 11.5px; color: #334155; margin-bottom: 28px; line-height: 1.45; }
+  .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; }
+  .sig-line { border-top: 1px solid #334155; padding-top: 6px; text-align: center; font-size: 11.5px; }
+  .sig-extra { margin-top: 18px; display: flex; justify-content: space-between; font-size: 11.5px; color: #334155; }
+  .no-print { text-align: right; max-width: 800px; margin: 0 auto 12px auto; }
+  .btn-print { background: #15803d; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  @media print { .no-print { display: none; } body { padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <button class="btn-print" onclick="window.print()">Imprimir / Salvar PDF do Romaneio</button>
+  </div>
+  <div class="sheet">
+    <div class="top-bar">
+      <div class="company">
+        <h2>ELITE FIX COMÉRCIO E SERVIÇOS LTDA</h2>
+        <p>Comércio de Materiais de Construção, Ferramentas, Elétrica e EPIs</p>
+      </div>
+      <div class="doc-title">
+        <h1>Romaneio de Entrega</h1>
+        <span>Emitido em ${dataAtual} às ${horaAtual}</span>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="full-row"><strong>Cliente / Destinatário:</strong> ${cliInfo.nome || '-'}</div>
+      <div><strong>CNPJ:</strong> ${cliInfo.cnpj || '-'}</div>
+      <div><strong>Ordem de Compra / Pedido:</strong> ${o.pedido || '-'}</div>
+      <div class="full-row"><strong>Endereço de Entrega:</strong> ${cliInfo.endereco || '-'}</div>
+      <div><strong>Nota Fiscal:</strong> ${o.nf || 'Pendente'}</div>
+      <div><strong>Data do Pedido / Emissão:</strong> ${o.data || '-'}</div>
+      <div><strong>Status Atual:</strong> ${o.status || '-'}</div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42px;text-align:center;">Item</th>
+          <th style="width:75px;text-align:center;">Cód.</th>
+          <th>Descrição do Material / Produto</th>
+          <th style="width:55px;text-align:center;">Unid.</th>
+          <th style="width:75px;text-align:right;">Qtd.</th>
+          <th style="width:70px;text-align:center;">Conferido</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${linhasItens || '<tr><td colspan="6" style="text-align:center;color:#64748b;">Nenhum item listado neste pedido.</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="totals-bar">
+      <span>Total de Itens (linhas): ${itens.length}</span>
+      <span>Volume / Quantidade Total de Unidades: ${totalQtd.toLocaleString('pt-BR')}</span>
+    </div>
+
+    ${((o.status === 'Faturado' || o.status === 'Entregue') && o.infCpl && String(o.infCpl).trim()) ? `
+    <div class="obs-box" style="background:#f0fdf4;border-color:#86efac;">
+      <strong style="color:#166534;">Informações Complementares da NF-e (${o.nf || 'Faturada'}):</strong>
+      <div contenteditable="true" style="outline:none;white-space:pre-line;color:#14532d;font-weight:500;">${String(o.infCpl).trim()}</div>
+    </div>` : ''}
+
+    <div class="obs-box">
+      <strong>Observações de Entrega / Local / Recebedor:</strong>
+      <div contenteditable="true" style="outline:none;min-height:28px;color:#475569;">Clique aqui para digitar observações antes de imprimir (opcional)...</div>
+    </div>
+
+    <div class="receipt-text">
+      Declaramos ter recebido os materiais discriminados neste romaneio em perfeitas condições e de acordo com o pedido acima identificado.
+    </div>
+
+    <div class="signatures">
+      <div class="sig-line">
+        <strong>Entregador / Motorista</strong><br>
+        Nome / Assinatura
+      </div>
+      <div class="sig-line">
+        <strong>Recebedor / Conferente (Cliente)</strong><br>
+        Assinatura e Carimbo
+      </div>
+    </div>
+
+    <div class="sig-extra">
+      <span><strong>Nome legível:</strong> ________________________________________</span>
+      <span><strong>Doc. (RG/CPF):</strong> ___________________</span>
+      <span><strong>Data:</strong> ____/____/2026</span>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank');
+  if (win) {
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+  } else {
+    const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'romaneio_pedido_' + String(o.pedido || 'entrega').replace(/[^a-zA-Z0-9_-]/g, '_') + '.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+}
+
+function editOrder(idx) {
+  const item = data[idx];
+  if (!item) return;
+
+  editingIdx = idx;
+  document.getElementById('modal-title').textContent = 'Editar Pedido / Nota Fiscal e Produtos';
+  document.getElementById('modal-desc').textContent = 'Altere o número da Nota Fiscal, Pedido, Cliente ou edite/cole os produtos abaixo. Deixe o Valor Total vazio para recalcular automaticamente pela soma dos itens.';
+  document.getElementById('btn-save-order').textContent = 'Salvar Alterações';
+
+  document.getElementById('imp-ordem').value = item.pedido || '';
+  document.getElementById('imp-nf').value = item.nf || '';
+  document.getElementById('imp-data').value = item.data || new Date().toLocaleDateString('pt-BR');
+  document.getElementById('imp-status').value = item.status || 'Pendente';
+  const editCli = findClientByName(item.cliente || '');
+  document.getElementById('imp-cliente').value = item.cliente || '';
+  document.getElementById('imp-cnpj').value = item.cnpj || (editCli && editCli.cnpj) || '';
+  document.getElementById('imp-endereco').value = item.endereco || (editCli && editCli.endereco) || '';
+  document.getElementById('imp-valor').value = item.valor ? fmtNumInput(item.valor) : '';
+  document.getElementById('imp-infcpl').value = item.infCpl || '';
+  document.getElementById('imp-raw').value = formatItemsToText(item.itens || []);
+
+  document.getElementById('modal').classList.add('open');
+}
+
+function deleteOrder(idx) {
+  const item = data[idx];
+  if (!item) return;
+  const ok = confirm('Excluir o pedido ' + item.pedido + ' (NF ' + item.nf + ') de ' + item.cliente + '?');
+  if (!ok) return;
+  data.splice(idx, 1);
+  openSet.clear();
+  save();
+  render();
+}
+
+function changeStatus(idx, newStatus) {
+  if (data[idx]) {
+    data[idx].status = newStatus;
+    save();
+    render();
+  }
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase().trim();
+  const stFilter = document.getElementById('status-filter').value;
+
+  const counts = {};
+  data.forEach(o => { counts[o.pedido] = (counts[o.pedido] || 0) + 1; });
+
+  let totFat = 0, qtdFat = 0, qtdEnt = 0, qtdPen = 0, qtdCan = 0, qtdDup = 0;
+  data.forEach(o => {
+    if (counts[o.pedido] > 1) qtdDup++;
+    if (o.status === 'Faturado') { totFat += Number(o.valor || 0); qtdFat++; }
+    else if (o.status === 'Entregue') { totFat += Number(o.valor || 0); qtdEnt++; }
+    else if (o.status === 'Pendente') qtdPen++;
+    else if (o.status === 'Cancelado') qtdCan++;
+  });
+
+  document.getElementById('sum-qtd').textContent = data.length;
+  document.getElementById('sum-faturado-qtd').textContent = qtdFat;
+  document.getElementById('sum-entregue-qtd').textContent = qtdEnt;
+  document.getElementById('sum-pendente-qtd').textContent = qtdPen;
+  document.getElementById('sum-cancelado-qtd').textContent = qtdCan;
+  document.getElementById('sum-dup').textContent = qtdDup;
+  document.getElementById('sum-faturado').textContent = fmtBRL(totFat);
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+
+  data.forEach((o, idx) => {
+    if (stFilter !== 'TODOS' && o.status !== stFilter) return;
+    if (q) {
+      const matchHeader = String(o.pedido).toLowerCase().includes(q) ||
+                          String(o.nf).toLowerCase().includes(q) ||
+                          String(o.cliente).toLowerCase().includes(q);
+      const matchItem = (o.itens || []).some(i => String(i.desc).toLowerCase().includes(q) || String(i.cod).toLowerCase().includes(q));
+      if (!matchHeader && !matchItem) return;
+    }
+
+    const rowKey = idx + '_' + o.nf;
+    const isOpen = openSet.has(rowKey);
+    const isDup = counts[o.pedido] > 1;
+    const tr = document.createElement('tr');
+    tr.className = 'order-row' + (isOpen ? ' open' : '') + (o.status === 'Cancelado' ? ' cancelled' : '') + (isDup ? ' duplicate' : '');
+    tr.addEventListener('click', () => toggleRow(rowKey));
+
+    const statusClass = 'status-' + String(o.status || 'Pendente').replace(/\s+/g, '-');
+
+    const tdToggle = document.createElement('td');
+    tdToggle.innerHTML = '<span class="toggle-icon">▶</span>';
+    tr.appendChild(tdToggle);
+
+    const tdPed = document.createElement('td');
+    tdPed.innerHTML = '<strong>' + o.pedido + '</strong>' + (isDup ? '<span class="badge-dup">DUPLICADA</span>' : '');
+    tr.appendChild(tdPed);
+
+    const tdNf = document.createElement('td');
+    tdNf.textContent = o.nf;
+    tr.appendChild(tdNf);
+
+    const tdData = document.createElement('td');
+    tdData.textContent = o.data;
+    tr.appendChild(tdData);
+
+    const tdCli = document.createElement('td');
+    tdCli.textContent = o.cliente;
+    tr.appendChild(tdCli);
+
+    const tdQtd = document.createElement('td');
+    tdQtd.className = 'num';
+    tdQtd.textContent = (o.itens || []).length;
+    tr.appendChild(tdQtd);
+
+    const tdVal = document.createElement('td');
+    tdVal.className = 'num';
+    tdVal.innerHTML = '<strong>' + fmtBRL(o.valor) + '</strong>';
+    tr.appendChild(tdVal);
+
+    const tdSt = document.createElement('td');
+    tdSt.addEventListener('click', (e) => e.stopPropagation());
+    const sel = document.createElement('select');
+    sel.className = 'status-select ' + statusClass;
+    ['Faturado', 'Entregue', 'Pendente', 'Em análise', 'Cancelado'].forEach(stOpt => {
+      const opt = document.createElement('option');
+      opt.value = stOpt;
+      opt.textContent = stOpt;
+      if (o.status === stOpt) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', (e) => changeStatus(idx, e.target.value));
+    tdSt.appendChild(sel);
+
+    const romBtn = document.createElement('button');
+    romBtn.type = 'button';
+    romBtn.textContent = 'Romaneio';
+    romBtn.title = 'Gerar Romaneio de Entrega para impressão ou PDF';
+    romBtn.style.cssText = 'margin-left:8px;padding:4px 8px;font-size:12px;color:#166534;background:#dcfce7;border:1px solid #bbf7d0;border-radius:6px;';
+    romBtn.addEventListener('click', () => gerarRomaneio(idx));
+    tdSt.appendChild(romBtn);
+
+    const nfBtn = document.createElement('button');
+    nfBtn.type = 'button';
+    nfBtn.textContent = 'Imprimir NF';
+    nfBtn.title = 'Imprimir espelho / resumo da Nota Fiscal';
+    nfBtn.style.cssText = 'margin-left:6px;padding:4px 8px;font-size:12px;color:#4338ca;background:#e0e7ff;border:1px solid #c7d2fe;border-radius:6px;';
+    nfBtn.addEventListener('click', () => imprimirNotaFiscal(idx));
+    tdSt.appendChild(nfBtn);
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.textContent = 'Editar';
+    editBtn.title = 'Editar número do pedido ou dados';
+    editBtn.style.cssText = 'margin-left:8px;padding:4px 8px;font-size:12px;color:#1e3a8a;background:#dbeafe;border:1px solid #bfdbfe;border-radius:6px;';
+    editBtn.addEventListener('click', () => editOrder(idx));
+    tdSt.appendChild(editBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = 'Excluir';
+    delBtn.title = 'Excluir pedido';
+    delBtn.style.cssText = 'margin-left:6px;padding:4px 8px;font-size:12px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;border-radius:6px;';
+    delBtn.addEventListener('click', () => deleteOrder(idx));
+    tdSt.appendChild(delBtn);
+    tr.appendChild(tdSt);
+
+    tbody.appendChild(tr);
+
+    const detTr = document.createElement('tr');
+    detTr.className = 'details-row' + (isOpen ? ' open' : '');
+    const itemsRows = (o.itens || []).map(i => `
+      <tr>
+        <td>${i.cod}</td>
+        <td>${i.desc}</td>
+        <td>${i.un}</td>
+        <td class="num">${i.qtd}</td>
+        <td class="num">${fmtBRL(i.unit)}</td>
+        <td class="num"><strong>${fmtBRL(i.total)}</strong></td>
+      </tr>
+    `).join('');
+
+    const infCplBanner = (o.infCpl && String(o.infCpl).trim())
+      ? `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#14532d;"><strong>Informações Complementares da NF-e:</strong> <span style="white-space:pre-line;">${String(o.infCpl).trim()}</span></div>`
+      : '';
+
+    detTr.innerHTML = `
+      <td colspan="8">
+        <div class="items-box">
+          ${infCplBanner}
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th style="width:80px">Cód.</th>
+                <th>Descrição do Produto</th>
+                <th style="width:60px">Unid.</th>
+                <th class="num" style="width:80px">Qtd.</th>
+                <th class="num" style="width:110px">Vlr. Unit.</th>
+                <th class="num" style="width:120px">Vlr. Total</th>
+              </tr>
+            </thead>
+            <tbody>${itemsRows || '<tr><td colspan="6" style="text-align:center;color:#64748b">Nenhum item cadastrado</td></tr>'}</tbody>
+          </table>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(detTr);
+  });
+}
+
+
+const CATALOG_STORAGE_KEY = 'elite_catalogo_produtos_v1';
+let catalogTargetContext = null;
+
+function buildSeedCatalog() {
+  const map = new Map();
+  INITIAL_DATA.forEach(o => {
+    (o.itens || []).forEach(it => {
+      const desc = String(it.desc || '').trim();
+      if (!desc) return;
+      const key = (String(it.cod || '').trim() + '|' + desc).toUpperCase();
+      map.set(key, {
+        cod: String(it.cod || '-').trim() || '-',
+        desc,
+        un: String(it.un || 'UN').trim() || 'UN',
+        unit: Number(it.unit || 0)
+      });
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => a.desc.localeCompare(b.desc, 'pt-BR'));
+}
+
+function loadCatalog() {
+  try {
+    const saved = localStorage.getItem(CATALOG_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return buildSeedCatalog();
+}
+
+let catalog = loadCatalog();
+
+function saveCatalog() {
+  try {
+    localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(catalog));
+  } catch (e) {}
+  updateCatalogDatalist();
+  if (typeof scheduleRemotePush === 'function') scheduleRemotePush();
+}
+
+function updateCatalogDatalist() {
+  const dl = document.getElementById('catalog-datalist');
+  if (!dl) return;
+  dl.innerHTML = '';
+  catalog.forEach(p => {
+    const opt = document.createElement('option');
+    const codTxt = p.cod && p.cod !== '-' ? `[${p.cod}] ` : '';
+    opt.value = `${codTxt}${p.desc}`;
+    dl.appendChild(opt);
+  });
+}
+
+function upsertCatalogProducts(newItems) {
+  const map = new Map();
+  catalog.forEach(p => {
+    const desc = String(p.desc || '').trim();
+    if (!desc) return;
+    const cod = String(p.cod || '-').trim() || '-';
+    const key = desc.toUpperCase();
+    map.set(key, {
+      cod: cod !== '-' ? cod : (p.cod || '-'),
+      desc,
+      un: String(p.un || 'UN').trim() || 'UN',
+      unit: Number(p.unit || 0)
+    });
+  });
+
+  newItems.forEach(it => {
+    const desc = String((it && it.desc) || '').trim();
+    if (!desc) return;
+    const cod = String((it && it.cod) || '-').trim() || '-';
+    const un = String((it && it.un) || 'UN').trim() || 'UN';
+    const unit = Number((it && it.unit) || 0);
+    const key = desc.toUpperCase();
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, { cod, desc, un, unit });
+    } else {
+      map.set(key, {
+        cod: cod !== '-' ? cod : prev.cod,
+        desc,
+        un: un || prev.un,
+        unit: unit > 0 ? unit : prev.unit
+      });
+    }
+  });
+
+  catalog = Array.from(map.values()).sort((a, b) => a.desc.localeCompare(b.desc, 'pt-BR'));
+  saveCatalog();
+}
+
+function parseCatalogLines(raw) {
+  const lines = String(raw || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const res = [];
+  for (const line of lines) {
+    const parts = line.split(/\t|\||;/).map(p => p.trim()).filter(Boolean);
+    if (parts.length >= 4) {
+      res.push({
+        cod: parts[0] || '-',
+        desc: parts[1],
+        un: parts[2] || 'UN',
+        unit: parseNumBR(parts[3])
+      });
+    } else if (parts.length === 3) {
+      if (!isNaN(parseNumStrict(parts[2]))) {
+        res.push({ cod: parts[0] || '-', desc: parts[1], un: 'UN', unit: parseNumBR(parts[2]) });
+      } else {
+        res.push({ cod: '-', desc: parts[0], un: parts[1] || 'UN', unit: parseNumBR(parts[2]) });
+      }
+    } else if (parts.length === 2) {
+      res.push({ cod: '-', desc: parts[0], un: 'UN', unit: parseNumBR(parts[1]) });
+    } else if (parts.length === 1) {
+      res.push({ cod: '-', desc: parts[0], un: 'UN', unit: 0 });
+    }
+  }
+  return res;
+}
+
+function handleCatalogFileUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const txt = String(evt.target.result || '');
+    try {
+      const parsed = JSON.parse(txt);
+      if (Array.isArray(parsed)) {
+        upsertCatalogProducts(parsed);
+        renderCatalog();
+        alert('Catálogo importado com sucesso!');
+        e.target.value = '';
+        return;
+      }
+    } catch (err) {}
+    const items = parseCatalogLines(txt);
+    upsertCatalogProducts(items);
+    renderCatalog();
+    alert(items.length + ' produto(s) importado(s)!');
+    e.target.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function exportCatalogJSON() {
+  const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'catalogo_produtos.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function renderCatalog() {
+  const tbody = document.getElementById('cat-tbody');
+  const lbl = document.getElementById('cat-count-label');
+  if (lbl) lbl.textContent = catalog.length + ' produto(s) cadastrado(s)';
+  if (!tbody) return;
+
+  const q = (document.getElementById('cat-search-input').value || '').toLowerCase().trim();
+  const filtered = catalog.map((p, idx) => ({ p, idx })).filter(({ p }) => {
+    if (!q) return true;
+    return String(p.cod || '').toLowerCase().includes(q) || String(p.desc || '').toLowerCase().includes(q);
+  });
+
+  tbody.innerHTML = '';
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:16px;">Nenhum produto encontrado.</td></tr>';
+    return;
+  }
+
+  filtered.forEach(({ p, idx }) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${p.cod || '-'}</td>
+      <td><strong>${p.desc}</strong></td>
+      <td>${p.un || 'UN'}</td>
+      <td class="num">${fmtBRL(p.unit || 0)}</td>
+      <td style="text-align:right;white-space:nowrap;"></td>
+    `;
+    const tdAct = tr.lastElementChild;
+
+    if (catalogTargetContext && catalogTargetContext.prefix) {
+      const useBtn = document.createElement('button');
+      useBtn.type = 'button';
+      useBtn.textContent = 'Usar';
+      useBtn.style.cssText = 'padding:4px 8px;font-size:11.5px;color:#fff;background:#15803d;border:1px solid #166534;margin-right:4px;';
+      useBtn.addEventListener('click', () => {
+        const pref = catalogTargetContext.prefix;
+        document.getElementById(pref + '-cod').value = p.cod && p.cod !== '-' ? p.cod : '';
+        document.getElementById(pref + '-desc').value = p.desc || '';
+        document.getElementById(pref + '-un').value = p.un || 'UN';
+        document.getElementById(pref + '-unit').value = p.unit ? fmtNumInput(p.unit) : '';
+        if (!document.getElementById(pref + '-qtd').value) document.getElementById(pref + '-qtd').value = '1';
+        updateQuickPreview(pref);
+        closeCatalogModal();
+        document.getElementById(pref + '-qtd').focus();
+      });
+      tdAct.appendChild(useBtn);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = 'Excluir';
+    delBtn.style.cssText = 'padding:4px 7px;font-size:11.5px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;';
+    delBtn.addEventListener('click', () => {
+      catalog.splice(idx, 1);
+      saveCatalog();
+      renderCatalog();
+    });
+    tdAct.appendChild(delBtn);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function openCatalogModal(ctx) {
+  catalogTargetContext = ctx || null;
+  document.getElementById('cat-search-input').value = '';
+  renderCatalog();
+  document.getElementById('modal-catalog').classList.add('open');
+}
+
+function closeCatalogModal() {
+  catalogTargetContext = null;
+  document.getElementById('modal-catalog').classList.remove('open');
+}
+
+function handleCatalogQuickInput(prefix) {
+  const searchEl = document.getElementById(prefix + '-cat-search');
+  if (!searchEl) return;
+  const val = searchEl.value.trim().toLowerCase();
+  if (!val) return;
+  const found = catalog.find(p => {
+    const codTxt = p.cod && p.cod !== '-' ? `[${p.cod}] ${p.desc}`.toLowerCase() : '';
+    return String(p.desc || '').toLowerCase() === val || codTxt === val;
+  });
+  if (found) {
+    document.getElementById(prefix + '-cod').value = found.cod && found.cod !== '-' ? found.cod : '';
+    document.getElementById(prefix + '-desc').value = found.desc || '';
+    document.getElementById(prefix + '-un').value = found.un || 'UN';
+    document.getElementById(prefix + '-unit').value = found.unit ? fmtNumInput(found.unit) : '';
+    if (!document.getElementById(prefix + '-qtd').value) document.getElementById(prefix + '-qtd').value = '1';
+    updateQuickPreview(prefix);
+  }
+}
+
+const CLIENTS_STORAGE_KEY = 'elite_lista_clientes_v1';
+
+function normalizeClientKey(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toUpperCase();
+}
+
+function formatCnpjOrCpf(val) {
+  const digits = String(val || '').replace(/\D/g, '');
+  if (digits.length === 14) {
+    return digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  }
+  if (digits.length === 11) {
+    return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  }
+  return String(val || '').trim();
+}
+
+function buildAddressFromXmlEnder(enderEl, findFirst) {
+  if (!enderEl) return '';
+  const getT = (tag) => {
+    const el = findFirst(enderEl, tag);
+    return el && el.textContent ? el.textContent.trim() : '';
+  };
+  const xLgr = getT('xLgr');
+  const nro = getT('nro');
+  const xCpl = getT('xCpl');
+  const xBairro = getT('xBairro');
+  const xMun = getT('xMun');
+  const uf = getT('UF');
+  const cep = getT('CEP');
+  const streetPart = [xLgr, nro ? 'nº ' + nro : '', xCpl].filter(Boolean).join(', ');
+  const cityPart = [xMun, uf].filter(Boolean).join(' - ');
+  return [streetPart, xBairro, cityPart, cep ? 'CEP ' + cep.replace(/^(\d{5})(\d{3})$/, '$1-$2') : '']
+    .filter(Boolean)
+    .join(' - ')
+    .trim();
+}
+
+function extractClientsFromOrdersList(ordersList) {
+  const extracted = [];
+  if (!Array.isArray(ordersList)) return extracted;
+  ordersList.forEach(o => {
+    if (!o) return;
+    const nome = String(o.cliente || '').trim();
+    if (!nome) return;
+    let cnpj = String(o.cnpj || '').trim();
+    let endereco = String(o.endereco || '').trim();
+    const combinedText = [o.infCpl || '', o.obs || '', o.observacao || '', o.nf || ''].join(' ');
+    if (!cnpj && combinedText) {
+      const mCnpj = combinedText.match(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/);
+      if (mCnpj) cnpj = formatCnpjOrCpf(mCnpj[0]);
+    }
+    if (!endereco && o.infCpl) {
+      const mEnd = String(o.infCpl).match(/(?:ENDERE[ÇC]O|ENTREGA\s+EM|LOCAL\s+DE\s+ENTREGA|RUA|AV\.?|AVENIDA|ROD\.?|RODOVIA|TRAV\.?|AL\.?)\s*:?\s*([^\n\r;]+)/i);
+      if (mEnd && mEnd[0]) {
+        endereco = mEnd[0].replace(/^(?:ENDERE[ÇC]O|ENTREGA\s+EM|LOCAL\s+DE\s+ENTREGA)\s*:?\s*/i, '').trim();
+      }
+    }
+    extracted.push({ nome, cnpj: cnpj ? formatCnpjOrCpf(cnpj) : '', endereco });
+  });
+  return extracted;
+}
+
+function loadClients() {
+  try {
+    const saved = localStorage.getItem(CLIENTS_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  const seed = extractClientsFromOrdersList(data);
+  const map = new Map();
+  seed.forEach(c => {
+    const k = normalizeClientKey(c.nome);
+    if (!k) return;
+    const prev = map.get(k) || { nome: c.nome, cnpj: '', endereco: '' };
+    map.set(k, {
+      nome: prev.nome || c.nome,
+      cnpj: c.cnpj || prev.cnpj || '',
+      endereco: c.endereco || prev.endereco || ''
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+let clientsList = loadClients();
+
+function updateClientsDatalist() {
+  const dl = document.getElementById('clients-datalist');
+  if (!dl) return;
+  dl.innerHTML = '';
+  clientsList.forEach(c => {
+    if (!c || !c.nome) return;
+    const opt = document.createElement('option');
+    opt.value = c.nome;
+    dl.appendChild(opt);
+  });
+}
+
+function saveClients() {
+  try {
+    localStorage.setItem(CLIENTS_STORAGE_KEY, JSON.stringify(clientsList));
+  } catch (e) {}
+  updateClientsDatalist();
+  if (typeof scheduleRemotePush === 'function') scheduleRemotePush();
+}
+
+function findClientByName(name) {
+  const k = normalizeClientKey(name);
+  if (!k) return null;
+  return clientsList.find(c => normalizeClientKey(c.nome) === k) ||
+         clientsList.find(c => normalizeClientKey(c.nome).includes(k) || k.includes(normalizeClientKey(c.nome))) ||
+         null;
+}
+
+function stripLegalSuffixes(name) {
+  return normalizeClientKey(name)
+    .replace(/(LTDA\.?|S\.?A\.?|EIRELI|ME|EPP|CIA\.?|COMERCIO|COMÉRCIO|SERVICOS|SERVIÇOS|ENGENHARIA|CONSTRUCAO|CONSTRUÇÃO|EMPREENDIMENTOS|PARTICIPACOES|PARTICIPAÇÕES|INCORPORACAO|INCORPORAÇÃO|MUNICIPAL|DE|DO|DA|DOS|DAS|E)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findClientFlexible(name) {
+  const exact = findClientByName(name);
+  if (exact) return exact;
+  const k = normalizeClientKey(name);
+  const s = stripLegalSuffixes(name);
+  if (!k && !s) return null;
+  for (const c of clientsList) {
+    const ck = normalizeClientKey(c.nome);
+    const cs = stripLegalSuffixes(c.nome);
+    if (s && cs && (cs === s || cs.includes(s) || s.includes(cs))) {
+      return c;
+    }
+    if (k && ck && (ck.includes(k) || k.includes(ck))) {
+      return c;
+    }
+  }
+  return null;
+}
+
+function resolveOrderClientDetailsEnhanced(orderObj) {
+  const nome = String((orderObj && orderObj.cliente) || '').trim();
+  const matched = findClientFlexible(nome);
+  let cnpj = String((orderObj && orderObj.cnpj) || (matched && matched.cnpj) || '').trim();
+  let endereco = String((orderObj && orderObj.endereco) || (matched && matched.endereco) || '').trim();
+  if ((!cnpj || !endereco) && orderObj) {
+    const fromNfs = extractClientsFromOrdersList(data).find(x => {
+      const xk = normalizeClientKey(x.nome);
+      const nk = normalizeClientKey(nome);
+      return xk === nk || (stripLegalSuffixes(x.nome) && stripLegalSuffixes(x.nome) === stripLegalSuffixes(nome));
+    });
+    if (fromNfs) {
+      if (!cnpj && fromNfs.cnpj) cnpj = fromNfs.cnpj;
+      if (!endereco && fromNfs.endereco) endereco = fromNfs.endereco;
+    }
+  }
+  return {
+    nome,
+    cnpj: cnpj ? formatCnpjOrCpf(cnpj) : 'Não informado',
+    endereco: endereco || 'Não informado'
+  };
+}
+
+function resolveOrderClientDetails(orderObj) {
+  const nome = String((orderObj && orderObj.cliente) || '').trim();
+  const matched = findClientByName(nome);
+  let cnpj = String((orderObj && orderObj.cnpj) || (matched && matched.cnpj) || '').trim();
+  let endereco = String((orderObj && orderObj.endereco) || (matched && matched.endereco) || '').trim();
+  if ((!cnpj || !endereco) && orderObj) {
+    const fromNfs = extractClientsFromOrdersList(data).find(x => normalizeClientKey(x.nome) === normalizeClientKey(nome));
+    if (fromNfs) {
+      if (!cnpj && fromNfs.cnpj) cnpj = fromNfs.cnpj;
+      if (!endereco && fromNfs.endereco) endereco = fromNfs.endereco;
+    }
+  }
+  return { nome, cnpj: cnpj ? formatCnpjOrCpf(cnpj) : '', endereco };
+}
+
+function upsertClients(newClients) {
+  const map = new Map();
+  clientsList.forEach(c => {
+    const k = normalizeClientKey(c.nome);
+    if (!k) return;
+    map.set(k, {
+      nome: String(c.nome || '').trim(),
+      cnpj: c.cnpj ? formatCnpjOrCpf(c.cnpj) : '',
+      endereco: String(c.endereco || '').trim()
+    });
+  });
+
+  let added = 0;
+  newClients.forEach(nc => {
+    const nome = String((nc && nc.nome) || '').trim();
+    const k = normalizeClientKey(nome);
+    if (!k) return;
+    const prev = map.get(k);
+    const cnpjClean = nc.cnpj ? formatCnpjOrCpf(nc.cnpj) : '';
+    const endClean = String(nc.endereco || '').trim();
+    if (!prev) {
+      added++;
+      map.set(k, { nome, cnpj: cnpjClean, endereco: endClean });
+    } else {
+      map.set(k, {
+        nome: nome || prev.nome,
+        cnpj: cnpjClean || prev.cnpj || '',
+        endereco: endClean || prev.endereco || ''
+      });
+    }
+  });
+
+  clientsList = Array.from(map.values()).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  saveClients();
+  return added;
+}
+
+function openClientsModal() {
+  document.getElementById('cli-search-input').value = '';
+  renderClients();
+  document.getElementById('modal-clients').classList.add('open');
+}
+
+function closeClientsModal() {
+  document.getElementById('modal-clients').classList.remove('open');
+}
+
+function renderClients() {
+  const tbody = document.getElementById('cli-tbody');
+  const countLabel = document.getElementById('cli-count-label');
+  if (countLabel) countLabel.textContent = clientsList.length + ' cliente(s) cadastrado(s)';
+  if (!tbody) return;
+
+  const q = (document.getElementById('cli-search-input').value || '').toLowerCase().trim();
+  const filtered = clientsList.map((c, idx) => ({ c, idx })).filter(({ c }) => {
+    if (!q) return true;
+    return String(c.nome).toLowerCase().includes(q) ||
+           String(c.cnpj || '').toLowerCase().includes(q) ||
+           String(c.endereco || '').toLowerCase().includes(q);
+  });
+
+  tbody.innerHTML = '';
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#64748b;padding:16px;">Nenhum cliente encontrado.</td></tr>';
+    return;
+  }
+
+  filtered.forEach(({ c, idx }) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${c.nome}</strong></td>
+      <td>${c.cnpj || '<span style="color:#94a3b8;">-</span>'}</td>
+      <td>${c.endereco || '<span style="color:#94a3b8;">-</span>'}</td>
+      <td style="text-align:right;white-space:nowrap;"></td>
+    `;
+    const actionTd = tr.lastElementChild;
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.textContent = 'Editar';
+    editBtn.style.cssText = 'padding:4px 7px;font-size:11.5px;color:#1e3a8a;background:#dbeafe;border:1px solid #bfdbfe;margin-right:4px;';
+    editBtn.addEventListener('click', () => {
+      document.getElementById('cli-new-nome').value = c.nome || '';
+      document.getElementById('cli-new-cnpj').value = c.cnpj || '';
+      document.getElementById('cli-new-end').value = c.endereco || '';
+      document.getElementById('cli-new-nome').focus();
+    });
+    actionTd.appendChild(editBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.textContent = 'Excluir';
+    delBtn.style.cssText = 'padding:4px 7px;font-size:11.5px;color:#991b1b;background:#fee2e2;border:1px solid #fecaca;';
+    delBtn.addEventListener('click', () => {
+      clientsList.splice(idx, 1);
+      saveClients();
+      renderClients();
+    });
+    actionTd.appendChild(delBtn);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function autoFillClientFields(prefix) {
+  const nomeVal = (document.getElementById(prefix + '-cliente')?.value || '').trim();
+  if (!nomeVal) return;
+  const found = findClientFlexible(nomeVal);
+  if (!found) return;
+  const cnpjEl = document.getElementById(prefix + '-cnpj');
+  const endEl = document.getElementById(prefix + '-endereco');
+  if (cnpjEl && found.cnpj) cnpjEl.value = found.cnpj;
+  if (endEl && found.endereco) endEl.value = found.endereco;
+}
+
+function initClientsListeners() {
+  updateClientsDatalist();
+  document.getElementById('btn-clients')?.addEventListener('click', openClientsModal);
+  document.getElementById('btn-close-clients')?.addEventListener('click', closeClientsModal);
+  document.getElementById('cli-search-input')?.addEventListener('input', renderClients);
+
+  document.getElementById('btn-cli-add')?.addEventListener('click', () => {
+    const nome = (document.getElementById('cli-new-nome').value || '').trim();
+    const cnpj = (document.getElementById('cli-new-cnpj').value || '').trim();
+    const endereco = (document.getElementById('cli-new-end').value || '').trim();
+    if (!nome) {
+      alert('Digite o nome / razão social do cliente.');
+      document.getElementById('cli-new-nome').focus();
+      return;
+    }
+    upsertClients([{ nome, cnpj, endereco }]);
+    document.getElementById('cli-new-nome').value = '';
+    document.getElementById('cli-new-cnpj').value = '';
+    document.getElementById('cli-new-end').value = '';
+    renderClients();
+    document.getElementById('cli-new-nome').focus();
+  });
+
+  document.getElementById('btn-cli-pull-nfs')?.addEventListener('click', () => {
+    const extracted = extractClientsFromOrdersList(data);
+    if (extracted.length === 0) {
+      alert('Não há clientes nas notas fiscais / pedidos atuais para puxar.');
+      return;
+    }
+    const added = upsertClients(extracted);
+    renderClients();
+    alert('Clientes sincronizados das Notas Fiscais / Pedidos! ' + added + ' novo(s) cliente(s) adicionado(s).');
+  });
+
+  document.getElementById('btn-cli-export')?.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(clientsList, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'lista_clientes.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-cli-clear')?.addEventListener('click', () => {
+    if (!confirm('Deseja limpar toda a Lista de Clientes?')) return;
+    clientsList = [];
+    saveClients();
+    renderClients();
+  });
+
+  [
+    { prefix: 'imp', field: 'cliente' },
+    { prefix: 'avu', field: 'cliente' },
+    { prefix: 'orc', field: 'cliente' }
+  ].forEach(({ prefix, field }) => {
+    const el = document.getElementById(prefix + '-' + field);
+    if (el) {
+      el.addEventListener('change', () => autoFillClientFields(prefix));
+      el.addEventListener('input', () => autoFillClientFields(prefix));
+    }
+  });
+}
+
+function initMainAppListeners() {
+  document.getElementById('search')?.addEventListener('input', render);
+  document.getElementById('status-filter')?.addEventListener('change', render);
+  document.getElementById('btn-open-modal')?.addEventListener('click', openModal);
+  document.getElementById('btn-cancel-modal')?.addEventListener('click', closeModal);
+  document.getElementById('btn-save-order')?.addEventListener('click', importOrder);
+  document.getElementById('btn-load-xml')?.addEventListener('click', () => document.getElementById('imp-xml-file')?.click());
+  document.getElementById('imp-xml-file')?.addEventListener('change', handleXMLFileUpload);
+
+  document.getElementById('btn-standalone-romaneio')?.addEventListener('click', openStandaloneRomaneio);
+  document.getElementById('btn-cancel-avulso')?.addEventListener('click', closeStandaloneRomaneio);
+  document.getElementById('btn-generate-avulso')?.addEventListener('click', generateStandaloneRomaneio);
+
+  document.getElementById('btn-quote')?.addEventListener('click', openQuoteModal);
+  document.getElementById('btn-cancel-orc')?.addEventListener('click', closeQuoteModal);
+  document.getElementById('btn-generate-orc')?.addEventListener('click', generateQuote);
+
+  document.getElementById('btn-billing-report')?.addEventListener('click', gerarRelatorioFaturamento);
+  document.getElementById('btn-new-month')?.addEventListener('click', startNewMonth);
+  document.getElementById('btn-export')?.addEventListener('click', exportJSON);
+  document.getElementById('btn-import-json')?.addEventListener('click', () => document.getElementById('import-json-file')?.click());
+  document.getElementById('import-json-file')?.addEventListener('change', handleJSONFileUpload);
+  document.getElementById('btn-expand-all')?.addEventListener('click', () => toggleAll(true));
+  document.getElementById('btn-collapse-all')?.addEventListener('click', () => toggleAll(false));
+  document.getElementById('btn-reset')?.addEventListener('click', () => {
+    if (confirm('Restaurar os dados iniciais padrão e limpar alterações locais?')) resetStorage();
+  });
+
+  document.getElementById('btn-add-q-ord')?.addEventListener('click', () => appendQuickItem('q-ord', 'imp-raw'));
+  document.getElementById('btn-add-q-avu')?.addEventListener('click', () => appendQuickItem('q-avu', 'avu-raw'));
+  document.getElementById('btn-add-q-orc')?.addEventListener('click', () => appendQuickItem('q-orc', 'orc-raw'));
+
+  ['q-ord', 'q-avu', 'q-orc'].forEach(pref => {
+    document.getElementById(pref + '-qtd')?.addEventListener('input', () => updateQuickPreview(pref));
+    document.getElementById(pref + '-unit')?.addEventListener('input', () => updateQuickPreview(pref));
+  });
+}
+
+function initCatalogAndAppListeners() {
+  initMainAppListeners();
+  initClientsListeners();
+  updateCatalogDatalist();
+  document.getElementById('btn-catalog').addEventListener('click', () => openCatalogModal(null));
+  document.getElementById('btn-close-catalog').addEventListener('click', closeCatalogModal);
+  document.getElementById('cat-search-input').addEventListener('input', renderCatalog);
+
+  document.getElementById('btn-cat-add').addEventListener('click', () => {
+    const cod = (document.getElementById('cat-new-cod').value || '').trim() || '-';
+    const desc = (document.getElementById('cat-new-desc').value || '').trim();
+    const un = (document.getElementById('cat-new-un').value || '').trim() || 'UN';
+    const unit = parseNumBR(document.getElementById('cat-new-unit').value);
+    if (!desc) {
+      alert('Digite a descrição do produto.');
+      document.getElementById('cat-new-desc').focus();
+      return;
+    }
+    upsertCatalogProducts([{ cod, desc, un, unit }]);
+    document.getElementById('cat-new-cod').value = '';
+    document.getElementById('cat-new-desc').value = '';
+    document.getElementById('cat-new-unit').value = '';
+    renderCatalog();
+    document.getElementById('cat-new-desc').focus();
+  });
+
+  document.getElementById('btn-cat-bulk-import').addEventListener('click', () => {
+    const raw = document.getElementById('cat-bulk-raw').value;
+    const items = parseCatalogLines(raw);
+    if (items.length === 0) {
+      alert('Cole ao menos uma linha válida de produto.');
+      return;
+    }
+    upsertCatalogProducts(items);
+    document.getElementById('cat-bulk-raw').value = '';
+    renderCatalog();
+    alert(items.length + ' produto(s) importado(s) para o catálogo!');
+  });
+
+  document.getElementById('btn-cat-import-file').addEventListener('click', () => document.getElementById('cat-import-file').click());
+  document.getElementById('cat-import-file').addEventListener('change', handleCatalogFileUpload);
+  document.getElementById('btn-cat-export').addEventListener('click', exportCatalogJSON);
+
+  document.getElementById('btn-cat-sync-orders').addEventListener('click', () => {
+    const extracted = [];
+    data.forEach(o => {
+      (o.itens || []).forEach(it => {
+        if (it && it.desc) {
+          extracted.push({ cod: it.cod || '-', desc: it.desc, un: it.un || 'UN', unit: Number(it.unit || 0) });
+        }
+      });
+    });
+    if (extracted.length === 0) {
+      alert('Não há itens nos pedidos atuais para extrair.');
+      return;
+    }
+    upsertCatalogProducts(extracted);
+    renderCatalog();
+    alert('Catálogo atualizado com os itens dos pedidos atuais!');
+  });
+
+  document.getElementById('btn-cat-clear').addEventListener('click', () => {
+    if (!confirm('Deseja limpar todo o Catálogo de Produtos?')) return;
+    catalog = [];
+    saveCatalog();
+    renderCatalog();
+  });
+
+  document.querySelectorAll('.btn-open-catalog-inline').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openCatalogModal({ prefix: btn.dataset.prefix, targetTextareaId: btn.dataset.ta });
+    });
+  });
+
+  [
+    { prefix: 'q-ord', ta: 'imp-raw' },
+    { prefix: 'q-avu', ta: 'avu-raw' },
+    { prefix: 'q-orc', ta: 'orc-raw' }
+  ].forEach(({ prefix, ta }) => {
+    const searchEl = document.getElementById(prefix + '-cat-search');
+    if (searchEl) {
+      searchEl.addEventListener('change', () => handleCatalogQuickInput(prefix, ta));
+      searchEl.addEventListener('input', () => handleCatalogQuickInput(prefix, ta));
+    }
+  });
+
+  render();
+  if (typeof initRealtimeSystem === 'function') initRealtimeSystem();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initCatalogAndAppListeners);
+} else {
+  initCatalogAndAppListeners();
+}
+
+const SYNC_CFG_KEY = 'elite_realtime_sync_cfg_v1';
+const BROADCAST_CHANNEL_NAME = 'elite_ordens_realtime_channel_v1';
+
+let syncCfg = loadSyncCfg();
+let sbClient = null;
+let sbRealtimeChannel = null;
+let isApplyingRemoteState = false;
+let syncPushTimer = null;
+let lastKnownStateHash = '';
+let broadcastChannel = null;
+
+function loadSyncCfg() {
+  try {
+    const raw = localStorage.getItem(SYNC_CFG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        url: (parsed.url || '').trim(),
+        key: (parsed.key || '').trim(),
+        room: (parsed.room || 'elitefix-principal').trim() || 'elitefix-principal',
+        autoReloadHtml: parsed.autoReloadHtml !== false
+      };
+    }
+  } catch (e) {}
+  return {
+    url: '',
+    key: '',
+    room: 'elitefix-principal',
+    autoReloadHtml: true
+  };
+}
+
+function saveSyncCfgObj(cfg) {
+  syncCfg = cfg;
+  try {
+    localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg));
+  } catch (e) {}
+}
+
+function setSyncStatus(mode, message, updatedLabel) {
+  const dot = document.getElementById('sync-dot');
+  const txt = document.getElementById('sync-status-text');
+  const upd = document.getElementById('sync-last-update');
+  if (dot) {
+    dot.className = 'sync-dot ' + mode;
+  }
+  if (txt) {
+    txt.textContent = message;
+  }
+  if (upd) {
+    upd.textContent = updatedLabel ? ('• Atualizado: ' + updatedLabel) : '';
+  }
+}
+
+function computeStateSnapshot() {
+  return JSON.stringify({
+    orders: data,
+    catalog: catalog,
+    clients: clientsList
+  });
+}
+
+function applyRemoteSnapshot(payload, sourceLabel) {
+  if (!payload || typeof payload !== 'object') return;
+  const incomingOrders = Array.isArray(payload.orders) ? payload.orders : (Array.isArray(payload) ? payload : null);
+  const incomingCatalog = Array.isArray(payload.catalog) ? payload.catalog : null;
+  const incomingClients = Array.isArray(payload.clients) ? payload.clients : null;
+  if (!incomingOrders && !incomingCatalog && !incomingClients) return;
+
+  const snap = JSON.stringify({
+    orders: incomingOrders || data,
+    catalog: incomingCatalog || catalog,
+    clients: incomingClients || clientsList
+  });
+  if (snap === lastKnownStateHash) return;
+
+  isApplyingRemoteState = true;
+  if (incomingOrders) {
+    data = incomingOrders;
+    try { localStorage.setItem('elite_ordens_v11', JSON.stringify(data)); } catch (e) {}
+  }
+  if (incomingCatalog) {
+    catalog = incomingCatalog;
+    try { localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify(catalog)); } catch (e) {}
+    updateCatalogDatalist();
+    if (document.getElementById('modal-catalog')?.classList.contains('open')) {
+      renderCatalog();
+    }
+  }
+  if (incomingClients) {
+    clientsList = incomingClients;
+    try { localStorage.setItem(CLIENTS_STORAGE_KEY, JSON.stringify(clientsList)); } catch (e) {}
+    updateClientsDatalist();
+    if (document.getElementById('modal-clients')?.classList.contains('open')) {
+      renderClients();
+    }
+  }
+  lastKnownStateHash = snap;
+  render();
+  isApplyingRemoteState = false;
+
+  const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  setSyncStatus('live', `Tempo Real ativo (${sourceLabel || 'Nuvem'}) — Sala: ${syncCfg.room}`, nowStr);
+}
+
+function notifyLocalBroadcast() {
+  const snap = computeStateSnapshot();
+  lastKnownStateHash = snap;
+  if (broadcastChannel) {
+    try {
+      broadcastChannel.postMessage({
+        type: 'state_update',
+        room: syncCfg.room,
+        payload: { orders: data, catalog: catalog, clients: clientsList }
+      });
+    } catch (e) {}
+  }
+}
+
+async function ensureSupabaseClient() {
+  if (!syncCfg.url || !syncCfg.key) return null;
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    await new Promise((resolve) => {
+      const existing = document.querySelector('script[data-sb-sdk="1"]');
+      if (existing) {
+        existing.addEventListener('load', resolve, { once: true });
+        existing.addEventListener('error', resolve, { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      script.async = true;
+      script.dataset.sbSdk = '1';
+      script.onload = resolve;
+      script.onerror = resolve;
+      document.head.appendChild(script);
+    });
+  }
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    return null;
+  }
+  if (!sbClient || sbClient._customUrl !== syncCfg.url || sbClient._customKey !== syncCfg.key) {
+    sbClient = window.supabase.createClient(syncCfg.url, syncCfg.key, {
+      realtime: { params: { eventsPerSecond: 10 } }
+    });
+    sbClient._customUrl = syncCfg.url;
+    sbClient._customKey = syncCfg.key;
+  }
+  return sbClient;
+}
+
+async function pullRemoteStateOnce(showFeedback = false) {
+  notifyLocalBroadcast();
+  const client = await ensureSupabaseClient();
+  if (!client) {
+    if (showFeedback) {
+      setSyncStatus('local', 'Modo Local (sem nuvem configurada) — dados salvos neste dispositivo');
+    }
+    return;
+  }
+
+  try {
+    const { data: rows, error } = await client
+      .from('painel_sync')
+      .select('payload, updated_at')
+      .eq('workspace_id', syncCfg.room)
+      .limit(1);
+
+    if (error) throw error;
+
+    if (rows && rows.length > 0 && rows[0].payload) {
+      applyRemoteSnapshot(rows[0].payload, 'Supabase');
+    } else {
+      await pushRemoteStateNow(true);
+    }
+  } catch (err) {
+    setSyncStatus('error', 'Erro ao conectar na nuvem — trabalhando em cache local');
+  }
+}
+
+async function pushRemoteStateNow(initialIfMissing = false) {
+  notifyLocalBroadcast();
+  const client = await ensureSupabaseClient();
+  if (!client) return;
+
+  try {
+    const payload = {
+      orders: data,
+      catalog: catalog,
+      clients: clientsList,
+      deviceTime: new Date().toISOString()
+    };
+    const { error } = await client
+      .from('painel_sync')
+      .upsert({
+        workspace_id: syncCfg.room,
+        payload,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'workspace_id' });
+
+    if (error) throw error;
+    const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setSyncStatus('live', `Tempo Real conectado — Sala: ${syncCfg.room}`, nowStr);
+  } catch (err) {
+    if (!initialIfMissing) {
+      setSyncStatus('error', 'Falha ao enviar para a nuvem — mantido localmente');
+    }
+  }
+}
+
+function scheduleRemotePush() {
+  notifyLocalBroadcast();
+  if (isApplyingRemoteState) return;
+  if (!syncCfg.url || !syncCfg.key) return;
+  if (syncPushTimer) clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(() => {
+    pushRemoteStateNow(false);
+  }, 350);
+}
+
+async function subscribeRealtimeChannel() {
+  if (sbRealtimeChannel && sbClient) {
+    try { await sbClient.removeChannel(sbRealtimeChannel); } catch (e) {}
+    sbRealtimeChannel = null;
+  }
+
+  if (!syncCfg.url || !syncCfg.key) {
+    setSyncStatus('local', 'Modo Local (salvo neste navegador) — clique em Configurar Tempo Real para sincronizar PC e celular');
+    return;
+  }
+
+  setSyncStatus('local', `Conectando ao Tempo Real (${syncCfg.room})...`);
+  const client = await ensureSupabaseClient();
+  if (!client) {
+    setSyncStatus('error', 'Não foi possível carregar o cliente de Tempo Real');
+    return;
+  }
+
+  await pullRemoteStateOnce(false);
+
+  sbRealtimeChannel = client
+    .channel('painel-sync-' + syncCfg.room)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'painel_sync',
+        filter: 'workspace_id=eq.' + syncCfg.room
+      },
+      (eventRecord) => {
+        const newRow = eventRecord && eventRecord.new;
+        if (newRow && newRow.payload) {
+          applyRemoteSnapshot(newRow.payload, 'Ao vivo');
+        }
+      }
+    )
+    .subscribe((status) => {
+      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      if (status === 'SUBSCRIBED') {
+        setSyncStatus('live', `Tempo Real conectado — Sala: ${syncCfg.room}`, nowStr);
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        setSyncStatus('error', 'Conexão em tempo real instável — use Sincronizar Agora');
+      }
+    });
+}
+
+function setupHtmlAutoReloadWatcher() {
+  if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+  let initialVersion = null;
+  const intervalMs = 15000;
+
+  async function checkHtmlVersion() {
+    if (!syncCfg.autoReloadHtml) return;
+    if (document.querySelector('.modal-backdrop.open')) return;
+    try {
+      const resp = await fetch(window.location.href, {
+        method: 'HEAD',
+        cache: 'no-store'
+      });
+      const ver = resp.headers.get('etag') || resp.headers.get('last-modified');
+      if (!ver) return;
+      if (!initialVersion) {
+        initialVersion = ver;
+      } else if (ver !== initialVersion) {
+        window.location.reload();
+      }
+    } catch (e) {}
+  }
+
+  checkHtmlVersion();
+  setInterval(checkHtmlVersion, intervalMs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      checkHtmlVersion();
+      if (syncCfg.url && syncCfg.key) {
+        pullRemoteStateOnce(false);
+      }
+    }
+  });
+}
+
+function initRealtimeSystem() {
+  lastKnownStateHash = computeStateSnapshot();
+  if ('BroadcastChannel' in window) {
+    try {
+      broadcastChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
+      broadcastChannel.onmessage = (ev) => {
+        const msg = ev.data;
+        if (msg && msg.type === 'state_update' && msg.room === syncCfg.room) {
+          applyRemoteSnapshot(msg.payload, 'Aba local');
+        }
+      };
+    } catch (e) {}
+  }
+
+  document.getElementById('btn-open-sync-config')?.addEventListener('click', () => {
+    document.getElementById('cfg-sb-url').value = syncCfg.url || '';
+    document.getElementById('cfg-sb-key').value = syncCfg.key || '';
+    document.getElementById('cfg-sb-room').value = syncCfg.room || 'elitefix-principal';
+    document.getElementById('cfg-auto-reload-html').checked = syncCfg.autoReloadHtml !== false;
+    document.getElementById('modal-sync').classList.add('open');
+  });
+
+  document.getElementById('btn-cancel-sync')?.addEventListener('click', () => {
+    document.getElementById('modal-sync').classList.remove('open');
+  });
+
+  document.getElementById('btn-save-sync')?.addEventListener('click', async () => {
+    const url = (document.getElementById('cfg-sb-url').value || '').trim().replace(/\/+$/, '');
+    const key = (document.getElementById('cfg-sb-key').value || '').trim();
+    const room = (document.getElementById('cfg-sb-room').value || '').trim() || 'elitefix-principal';
+    const autoReloadHtml = document.getElementById('cfg-auto-reload-html').checked;
+
+    saveSyncCfgObj({ url, key, room, autoReloadHtml });
+    document.getElementById('modal-sync').classList.remove('open');
+    await subscribeRealtimeChannel();
+  });
+
+  document.getElementById('btn-sync-disconnect')?.addEventListener('click', async () => {
+    saveSyncCfgObj({ url: '', key: '', room: 'elitefix-principal', autoReloadHtml: syncCfg.autoReloadHtml });
+    document.getElementById('modal-sync').classList.remove('open');
+    await subscribeRealtimeChannel();
+  });
+
+  document.getElementById('btn-sync-now')?.addEventListener('click', async () => {
+    await pullRemoteStateOnce(true);
+    await pushRemoteStateNow(false);
+  });
+
+  subscribeRealtimeChannel();
+  setupHtmlAutoReloadWatcher();
+}
+
+</script>
+</body>
+</html>

@@ -135,6 +135,9 @@
     <h1>Controle de Ordens de Compra e Notas Fiscais</h1>
     <div class="btn-group">
       <button type="button" id="btn-open-modal" class="btn-success">+ Importar / Colar Pedido ou NF</button>
+      <input type="file" id="batch-xml-file" accept=".xml,text/xml" multiple style="display:none;">
+      <button type="button" id="btn-batch-xml" style="background:#0f766e;color:#fff;border-color:#0f766e;">Importar XML em Lote</button>
+
       <button type="button" id="btn-standalone-romaneio" style="background:#7c3aed;color:#fff;border-color:#7c3aed;">+ Romaneio Avulso</button>
       <button type="button" id="btn-quote" style="background:#b45309;color:#fff;border-color:#b45309;">+ Gerar Orçamento</button>
       <button type="button" id="btn-clients" style="background:#0284c7;color:#fff;border-color:#0284c7;">Lista de Clientes</button>
@@ -142,7 +145,10 @@
       <button type="button" id="btn-billing-report" style="background:#0f766e;color:#fff;border-color:#0f766e;">Relatório de Faturamento</button>
       <button type="button" id="btn-new-month" style="background:#1d4ed8;color:#fff;border-color:#1d4ed8;">Novo Mês / Encerrar</button>
       <button type="button" id="btn-export">Exportar Backup (.json)</button>
+      <button type="button" id="btn-backup-drive" style="background:#1e40af;color:#fff;border-color:#1e40af;" title="Baixa o backup JSON e abre o Google Drive para você salvar">Backup p/ Drive</button>
+      <button type="button" id="btn-send-email" style="background:#b91c1c;color:#fff;border-color:#b91c1c;" title="Baixa o backup JSON e abre seu e-mail pronto para anexar">Enviar p/ E-mail</button>
       <input type="file" id="import-json-file" accept=".json,application/json" style="display:none;">
+      <input type="file" id="signed-romaneio-file" accept=".pdf,image/*,application/pdf" style="display:none;">
       <button type="button" id="btn-import-json" style="background:#0369a1;color:#fff;border-color:#0369a1;">Importar Backup (.json)</button>
       <button type="button" id="btn-expand-all">Expandir Todos</button>
       <button type="button" id="btn-collapse-all">Recolher Todos</button>
@@ -170,6 +176,9 @@
       <option value="Em análise">Em análise</option>
       <option value="Cancelado">Cancelado</option>
     </select>
+    <select id="month-filter" title="Filtrar pedidos e resumos por mês/ano">
+      <option value="TODOS">Todos os Meses</option>
+    </select>
   </div>
 
   <div class="table-wrap">
@@ -195,9 +204,11 @@
   <div class="modal">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
       <h2 id="modal-title" style="margin:0;">Adicionar Pedido ou Nota Fiscal com Itens</h2>
-      <div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
         <input type="file" id="imp-xml-file" accept=".xml,text/xml" style="display:none;">
-        <button type="button" id="btn-load-xml" style="background:#0f766e;color:#fff;border-color:#0f766e;font-size:12.5px;padding:7px 12px;">Importar XML da NF-e (.xml)</button>
+        <button type="button" id="btn-load-xml" style="background:#0f766e;color:#fff;border-color:#0f766e;font-size:12.5px;padding:7px 12px;">Importar XML (.xml)</button>
+
+
       </div>
     </div>
     <p id="modal-desc">Importe o arquivo <strong>.xml</strong> da NF-e (preenche tudo automaticamente, incluindo <strong>Informações Complementares</strong>) ou cole os dados/itens abaixo.</p>
@@ -238,6 +249,14 @@
       </label>
       <label style="grid-column: span 2;">Endereço do Cliente / Entrega
         <input type="text" id="imp-endereco" placeholder="Ex: Av. Jerônimo de Albuquerque, 100 - Cohafuma, São Luís - MA">
+      </label>
+    </div>
+
+    <div class="form-grid">
+      <label style="grid-column: span 3;">Chave de Acesso da NF-e (44 dígitos — opcional)
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="imp-chave" maxlength="54" placeholder="Ex: 2126 1200 0000 0000 0000 5500 1000 0031 0110 0000 0000" style="flex:1;">
+        </div>
       </label>
     </div>
 
@@ -2085,6 +2104,56 @@ function resetStorage() {
   render();
 }
 
+function buildFullBackupObject() {
+  return {
+    versao_backup: 'v18_14_7',
+    exportado_em: new Date().toISOString(),
+    orders: data,
+    catalog: typeof catalog !== 'undefined' ? catalog : [],
+    clients: typeof clientsList !== 'undefined' ? clientsList : []
+  };
+}
+
+function downloadBackupFile(customPrefix) {
+  const stamp = new Date().toISOString().slice(0, 10);
+  const filename = (customPrefix || 'backup_controle_ordens') + '_' + stamp + '.json';
+  const payload = buildFullBackupObject();
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return filename;
+}
+
+function backupToGoogleDrive() {
+  const filename = downloadBackupFile('drive_backup_ordens');
+  window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+  alert(
+    'Arquivo "' + filename + '" baixado!\n\n' +
+    'O Google Drive foi aberto em uma nova aba: basta arrastar o arquivo "' + filename + '" para a sua pasta no Drive.'
+  );
+}
+
+function sendBackupByEmail() {
+  const filename = downloadBackupFile('email_backup_ordens');
+  const agoraStr = new Date().toLocaleString('pt-BR');
+  const qtdPedidos = Array.isArray(data) ? data.length : 0;
+  const subject = encodeURIComponent('Backup Controle de Ordens e NF-e - ' + agoraStr);
+  const body = encodeURIComponent(
+    'Segue o backup do Controle de Ordens de Compra e Notas Fiscais.\n' +
+    'Data/Hora: ' + agoraStr + '\n' +
+    'Total de registros (pedidos/notas): ' + qtdPedidos + '\n' +
+    'Arquivo gerado para anexar: ' + filename + '\n\n' +
+    '(Lembre-se de anexar o arquivo "' + filename + '" que acabou de ser baixado na pasta Downloads.)'
+  );
+  window.location.href = 'mailto:?subject=' + subject + '&body=' + body;
+}
+
 function exportJSON() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -2104,11 +2173,21 @@ function handleJSONFileUpload(e) {
   reader.onload = function(evt) {
     try {
       const parsed = JSON.parse(String(evt.target.result || ''));
-      if (!Array.isArray(parsed)) {
+      let rawOrders = null;
+      let rawCatalog = null;
+      let rawClients = null;
+
+      if (Array.isArray(parsed)) {
+        rawOrders = parsed;
+      } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.orders)) {
+        rawOrders = parsed.orders;
+        if (Array.isArray(parsed.catalog)) rawCatalog = parsed.catalog;
+        if (Array.isArray(parsed.clients)) rawClients = parsed.clients;
+      } else {
         alert('Arquivo JSON inválido: o backup deve conter uma lista de pedidos/notas.');
         return;
       }
-      const validItems = parsed.filter(item => item && typeof item === 'object' && ('pedido' in item || 'nf' in item || 'cliente' in item));
+      const validItems = rawOrders.filter(item => item && typeof item === 'object' && ('pedido' in item || 'nf' in item || 'cliente' in item));
       if (validItems.length === 0 && parsed.length > 0) {
         alert('O arquivo JSON não parece ser um backup válido do Controle de Ordens.');
         return;
@@ -2122,6 +2201,22 @@ function handleJSONFileUpload(e) {
         data = validItems;
       } else {
         data = [...validItems, ...data];
+      }
+      if (rawCatalog && typeof upsertCatalogProducts === 'function') {
+        if (replaceMode) {
+          catalog = rawCatalog;
+          saveCatalog();
+        } else {
+          upsertCatalogProducts(rawCatalog);
+        }
+      }
+      if (rawClients && typeof upsertClients === 'function') {
+        if (replaceMode) {
+          clientsList = rawClients;
+          saveClients();
+        } else {
+          upsertClients(rawClients);
+        }
       }
       openSet.clear();
       save();
@@ -2161,6 +2256,12 @@ function appendQuickItem(prefix, targetTextareaId) {
   document.getElementById(prefix + '-qtd').value = '';
   document.getElementById(prefix + '-unit').value = '';
   updateQuickPreview(prefix);
+  if (targetTextareaId === 'imp-raw') {
+    const parsedNow = parseItemsFromText(ta.value);
+    const totalNow = +parsedNow.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+    const impValEl = document.getElementById('imp-valor');
+    if (impValEl) impValEl.value = totalNow > 0 ? fmtNumInput(totalNow) : '';
+  }
   document.getElementById(prefix + '-desc').focus();
 }
 
@@ -2192,6 +2293,7 @@ function openModal() {
   document.getElementById('imp-cnpj').value = '';
   document.getElementById('imp-endereco').value = '';
   document.getElementById('imp-valor').value = '';
+  document.getElementById('imp-chave').value = '';
   document.getElementById('imp-infcpl').value = '';
   document.getElementById('imp-raw').value = '';
   document.getElementById('modal').classList.add('open');
@@ -2480,6 +2582,15 @@ function handleXMLFileUpload(e) {
         document.getElementById('imp-valor').value = fmtNumInput(parseNumBR(vNFEl.textContent.trim()));
       }
       document.getElementById('imp-status').value = 'Faturado';
+      const chNFeEl = findFirst(xml, 'chNFe');
+      const infNFeEl = findFirst(xml, 'infNFe');
+      let chNFe = chNFeEl ? chNFeEl.textContent.trim() : '';
+      if (!chNFe && infNFeEl && infNFeEl.getAttribute('Id')) {
+        chNFe = infNFeEl.getAttribute('Id').replace(/^NFe/i, '').trim();
+      }
+      if (chNFe) {
+        document.getElementById('imp-chave').value = cleanChaveNFe(chNFe);
+      }
       if (infCplText) {
         document.getElementById('imp-infcpl').value = infCplText;
       }
@@ -2505,6 +2616,7 @@ function importOrder() {
   const status = document.getElementById('imp-status').value;
   const raw = document.getElementById('imp-raw').value;
   const valorInput = parseNumBR(document.getElementById('imp-valor').value);
+  const chaveNFe = cleanChaveNFe(document.getElementById('imp-chave').value);
   let infCpl = document.getElementById('imp-infcpl').value.trim();
   if (!infCpl) {
     infCpl = extractInfCplFromRaw(raw);
@@ -2517,7 +2629,7 @@ function importOrder() {
 
   const itens = parseItemsFromText(raw);
   const calcTotal = +itens.reduce((acc, i) => acc + i.total, 0).toFixed(2);
-  const valorFinal = valorInput > 0 ? valorInput : calcTotal;
+  const valorFinal = (itens.length > 0 && calcTotal > 0) ? calcTotal : valorInput;
   const matchedCli = findClientByName(cliente);
   const cnpjFinal = cnpjInput || (matchedCli && matchedCli.cnpj) || '';
   const enderecoFinal = enderecoInput || (matchedCli && matchedCli.endereco) || '';
@@ -2537,6 +2649,7 @@ function importOrder() {
       endereco: enderecoFinal || existing.endereco || '',
       valor: valorFinal,
       status,
+      chaveNFe: chaveNFe || existing.chaveNFe || '',
       infCpl,
       itens
     };
@@ -2551,6 +2664,7 @@ function importOrder() {
       endereco: enderecoFinal,
       valor: valorFinal,
       status,
+      chaveNFe,
       infCpl,
       itens
     });
@@ -2564,6 +2678,7 @@ function importOrder() {
   document.getElementById('imp-cnpj').value = '';
   document.getElementById('imp-endereco').value = '';
   document.getElementById('imp-valor').value = '';
+  document.getElementById('imp-chave').value = '';
   document.getElementById('imp-infcpl').value = '';
   document.getElementById('imp-raw').value = '';
   closeModal();
@@ -2819,6 +2934,7 @@ function imprimirNotaFiscal(idx) {
       <div><strong>Ordem de Compra / Pedido:</strong> ${o.pedido || '-'}</div>
       <div><strong>Data de Emissão:</strong> ${o.data || '-'}</div>
       <div><strong>Status:</strong> ${o.status || '-'}</div>
+      ${o.chaveNFe ? `<div class="full-row"><strong>Chave de Acesso NF-e:</strong> <span style="font-family:monospace;">${o.chaveNFe}</span></div>` : ''}
     </div>
 
     <table>
@@ -3423,7 +3539,9 @@ function editOrder(idx) {
   document.getElementById('imp-cliente').value = item.cliente || '';
   document.getElementById('imp-cnpj').value = item.cnpj || (editCli && editCli.cnpj) || '';
   document.getElementById('imp-endereco').value = item.endereco || (editCli && editCli.endereco) || '';
-  document.getElementById('imp-valor').value = item.valor ? fmtNumInput(item.valor) : '';
+  const sumEditItems = +(item.itens || []).reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+  document.getElementById('imp-valor').value = (item.itens && item.itens.length > 0 && Math.abs(sumEditItems - Number(item.valor || 0)) < 0.05) ? '' : (item.valor ? fmtNumInput(item.valor) : '');
+  document.getElementById('imp-chave').value = item.chaveNFe || '';
   document.getElementById('imp-infcpl').value = item.infCpl || '';
   document.getElementById('imp-raw').value = formatItemsToText(item.itens || []);
 
@@ -3449,15 +3567,64 @@ function changeStatus(idx, newStatus) {
   }
 }
 
+
+const MONTH_NAMES_PT = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+
+function getOrderMonthKey(dateStr) {
+  const s = String(dateStr || '').trim();
+  const mBR = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (mBR) return `${mBR[3]}-${mBR[2]}`;
+  const mISO = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (mISO) return `${mISO[1]}-${mISO[2]}`;
+  return 'SEM-DATA';
+}
+
+function formatMonthLabel(key) {
+  if (!key || key === 'SEM-DATA') return 'Sem Data';
+  const [yr, mo] = key.split('-');
+  const idx = parseInt(mo, 10) - 1;
+  return (MONTH_NAMES_PT[idx] ? MONTH_NAMES_PT[idx] : mo) + '/' + yr;
+}
+
+function populateMonthFilter() {
+  const sel = document.getElementById('month-filter');
+  if (!sel) return;
+  const currentVal = sel.value || 'TODOS';
+  const keys = Array.from(new Set(data.map(o => getOrderMonthKey(o.data)))).sort((a, b) => {
+    if (a === 'SEM-DATA') return 1;
+    if (b === 'SEM-DATA') return -1;
+    return b.localeCompare(a);
+  });
+  sel.innerHTML = '<option value="TODOS">Todos os Meses</option>';
+  keys.forEach(k => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = formatMonthLabel(k);
+    sel.appendChild(opt);
+  });
+  if (currentVal !== 'TODOS' && keys.includes(currentVal)) {
+    sel.value = currentVal;
+  } else {
+    sel.value = 'TODOS';
+  }
+}
+
 function render() {
+  populateMonthFilter();
   const q = document.getElementById('search').value.toLowerCase().trim();
   const stFilter = document.getElementById('status-filter').value;
+  const monthFilter = (document.getElementById('month-filter') && document.getElementById('month-filter').value) || 'TODOS';
+
+  const visibleByMonth = monthFilter === 'TODOS' ? data : data.filter(o => getOrderMonthKey(o.data) === monthFilter);
 
   const counts = {};
-  data.forEach(o => { counts[o.pedido] = (counts[o.pedido] || 0) + 1; });
+  visibleByMonth.forEach(o => { counts[o.pedido] = (counts[o.pedido] || 0) + 1; });
 
   let totFat = 0, qtdFat = 0, qtdEnt = 0, qtdPen = 0, qtdCan = 0, qtdDup = 0;
-  data.forEach(o => {
+  visibleByMonth.forEach(o => {
     if (counts[o.pedido] > 1) qtdDup++;
     if (o.status === 'Faturado') { totFat += Number(o.valor || 0); qtdFat++; }
     else if (o.status === 'Entregue') { totFat += Number(o.valor || 0); qtdEnt++; }
@@ -3465,7 +3632,7 @@ function render() {
     else if (o.status === 'Cancelado') qtdCan++;
   });
 
-  document.getElementById('sum-qtd').textContent = data.length;
+  document.getElementById('sum-qtd').textContent = visibleByMonth.length;
   document.getElementById('sum-faturado-qtd').textContent = qtdFat;
   document.getElementById('sum-entregue-qtd').textContent = qtdEnt;
   document.getElementById('sum-pendente-qtd').textContent = qtdPen;
@@ -3477,11 +3644,13 @@ function render() {
   tbody.innerHTML = '';
 
   data.forEach((o, idx) => {
+    if (monthFilter !== 'TODOS' && getOrderMonthKey(o.data) !== monthFilter) return;
     if (stFilter !== 'TODOS' && o.status !== stFilter) return;
     if (q) {
       const matchHeader = String(o.pedido).toLowerCase().includes(q) ||
                           String(o.nf).toLowerCase().includes(q) ||
-                          String(o.cliente).toLowerCase().includes(q);
+                          String(o.cliente).toLowerCase().includes(q) ||
+                          String(o.chaveNFe || '').toLowerCase().includes(q);
       const matchItem = (o.itens || []).some(i => String(i.desc).toLowerCase().includes(q) || String(i.cod).toLowerCase().includes(q));
       if (!matchHeader && !matchItem) return;
     }
@@ -3563,6 +3732,19 @@ function render() {
     editBtn.addEventListener('click', () => editOrder(idx));
     tdSt.appendChild(editBtn);
 
+    const signBtn = document.createElement('button');
+    signBtn.type = 'button';
+    const hasSigned = Boolean(o.romaneioAssinadoData || o.romaneioAssinadoNome);
+    signBtn.textContent = hasSigned ? 'Ver Assinado' : 'Anexar Assinado';
+    signBtn.title = hasSigned
+      ? ('Comprovante anexado: ' + (o.romaneioAssinadoNome || 'arquivo') + (o.romaneioAssinadoDataHora ? ' em ' + o.romaneioAssinadoDataHora : ''))
+      : 'Anexar PDF ou foto do romaneio assinado para confirmar entrega';
+    signBtn.style.cssText = hasSigned
+      ? 'margin-left:6px;padding:4px 8px;font-size:12px;color:#0369a1;background:#e0f2fe;border:1px solid #7dd3fc;border-radius:6px;font-weight:600;'
+      : 'margin-left:6px;padding:4px 8px;font-size:12px;color:#6d28d9;background:#ede9fe;border:1px solid #ddd6fe;border-radius:6px;';
+    signBtn.addEventListener('click', () => hasSigned ? abrirRomaneioAssinado(idx) : iniciarAnexoRomaneioAssinado(idx));
+    tdSt.appendChild(signBtn);
+
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.textContent = 'Excluir';
@@ -3587,9 +3769,15 @@ function render() {
       </tr>
     `).join('');
 
-    const infCplBanner = (o.infCpl && String(o.infCpl).trim())
-      ? `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#14532d;"><strong>Informações Complementares da NF-e:</strong> <span style="white-space:pre-line;">${String(o.infCpl).trim()}</span></div>`
+    const chaveBanner = (o.chaveNFe && String(o.chaveNFe).trim())
+      ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:7px 12px;margin-bottom:8px;font-size:12.5px;color:#1e3a8a;"><strong>Chave NF-e:</strong> <span style="font-family:monospace;">${String(o.chaveNFe).trim()}</span></div>`
       : '';
+    const signedBanner = (o.romaneioAssinadoData || o.romaneioAssinadoNome)
+      ? `<div style="background:#e0f2fe;border:1px solid #7dd3fc;border-radius:6px;padding:7px 12px;margin-bottom:8px;font-size:12.5px;color:#0c4a6e;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span><strong>Romaneio Assinado:</strong> ${o.romaneioAssinadoNome || 'Comprovante'}${o.romaneioAssinadoDataHora ? ' • Anexado em ' + o.romaneioAssinadoDataHora : ''}</span><span style="display:flex;gap:6px;"><button type="button" onclick="abrirRomaneioAssinado(${idx})" style="padding:3px 8px;font-size:11.5px;background:#0284c7;color:#fff;border:none;border-radius:5px;">Abrir</button><button type="button" onclick="iniciarAnexoRomaneioAssinado(${idx})" style="padding:3px 8px;font-size:11.5px;background:#fff;color:#0369a1;border:1px solid #7dd3fc;border-radius:5px;">Trocar</button><button type="button" onclick="excluirRomaneioAssinado(${idx})" style="padding:3px 8px;font-size:11.5px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:5px;">Excluir</button></span></div>`
+      : '';
+    const infCplBanner = chaveBanner + signedBanner + ((o.infCpl && String(o.infCpl).trim())
+      ? `<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:12.5px;color:#14532d;"><strong>Informações Complementares da NF-e:</strong> <span style="white-space:pre-line;">${String(o.infCpl).trim()}</span></div>`
+      : '');
 
     detTr.innerHTML = `
       <td colspan="8">
@@ -4228,14 +4416,620 @@ function initClientsListeners() {
   });
 }
 
+
+let pendingSignedIdx = null;
+
+function cleanChaveNFe(val) {
+  return String(val || '').replace(/\D/g, '').slice(0, 44);
+}
+
+function parseChaveNFeDetails() {
+  const inputEl = document.getElementById('imp-chave');
+  const chave = cleanChaveNFe(inputEl ? inputEl.value : '');
+  if (inputEl) inputEl.value = chave;
+  if (chave.length !== 44) {
+    alert('A Chave da NF-e precisa ter exatamente 44 dígitos numéricos. Digitados: ' + chave.length + '.');
+    return;
+  }
+  const aa = chave.slice(2, 4);
+  const mm = chave.slice(4, 6);
+  const modelo = chave.slice(20, 22);
+  const serie = chave.slice(22, 25);
+  const nNF = chave.slice(25, 34);
+  const cnpjEmit = chave.slice(6, 20);
+
+  const nfEl = document.getElementById('imp-nf');
+  if (nfEl && (!nfEl.value.trim() || nfEl.value.trim().toUpperCase() === 'SEM NF' || nfEl.value.trim().toUpperCase() === 'PENDENTE')) {
+    nfEl.value = formatNFeNumber(nNF);
+  }
+  alert(
+    'Chave lida com sucesso!\n' +
+    '• Número NF-e: ' + formatNFeNumber(nNF) + '\n' +
+    '• Modelo: ' + modelo + ' | Série: ' + parseInt(serie, 10) + '\n' +
+    '• Emissão (mês/ano): ' + mm + '/20' + aa + '\n' +
+    '• CNPJ Emitente: ' + formatCnpjOrCpf(cnpjEmit)
+  );
+}
+
+function xmlEscape(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function gerarXMLPedido(idx) {
+  const o = data[idx];
+  if (!o) return;
+  const cliInfo = resolveOrderClientDetailsEnhanced(o);
+  const itens = o.itens || [];
+  const totalCalc = +itens.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+  const valorNF = Number(o.valor || 0) > 0 ? Number(o.valor) : totalCalc;
+
+  // Data ISO (YYYY-MM-DD)
+  let dataISO = new Date().toISOString().slice(0, 10);
+  if (o.data && /^\d{2}\/\d{2}\/\d{4}$/.test(String(o.data).trim())) {
+    const [d, m, y] = String(o.data).trim().split('/');
+    dataISO = `${y}-${m}-${d}`;
+  }
+
+  const nfDigits = String(o.nf || '').replace(/\D/g, '') || '0';
+  const chave = cleanChaveNFe(o.chaveNFe || '');
+  const detXml = itens.map((it, i) => `
+      <det nItem="${i + 1}">
+        <prod>
+          <cProd>${xmlEscape(it.cod || '-')}</cProd>
+          <xProd>${xmlEscape(it.desc || 'ITEM')}</xProd>
+          <uCom>${xmlEscape(it.un || 'UN')}</uCom>
+          <qCom>${Number(it.qtd || 0).toFixed(4)}</qCom>
+          <vUnCom>${Number(it.unit || 0).toFixed(4)}</vUnCom>
+          <vProd>${Number(it.total || 0).toFixed(2)}</vProd>
+          ${o.pedido ? `<xPed>${xmlEscape(o.pedido)}</xPed>` : ''}
+        </prod>
+      </det>`).join('');
+
+  const cnpjDigits = String(cliInfo.cnpj || '').replace(/\D/g, '');
+  const docDestTag = cnpjDigits.length === 11
+    ? `<CPF>${cnpjDigits}</CPF>`
+    : (cnpjDigits ? `<CNPJ>${cnpjDigits}</CNPJ>` : '');
+
+  const xmlContent = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/nfe">
+  <NFe>
+    <infNFe Id="NFe${chave || nfDigits.padStart(44, '0')}" versao="4.00">
+      <ide>
+        <mod>55</mod>
+        <serie>1</serie>
+        <nNF>${nfDigits}</nNF>
+        <dhEmi>${dataISO}T00:00:00-03:00</dhEmi>
+      </ide>
+      <dest>
+        ${docDestTag}
+        <xNome>${xmlEscape(cliInfo.nome || o.cliente || '')}</xNome>
+        ${cliInfo.endereco && cliInfo.endereco !== 'Não informado' ? `<enderDest><xLgr>${xmlEscape(cliInfo.endereco)}</xLgr></enderDest>` : ''}
+      </dest>${detXml}
+      <total>
+        <ICMSTot>
+          <vNF>${valorNF.toFixed(2)}</vNF>
+        </ICMSTot>
+      </total>
+      <compra>
+        <xPed>${xmlEscape(o.pedido || '')}</xPed>
+      </compra>
+      ${o.infCpl ? `<infAdic><infCpl>${xmlEscape(o.infCpl)}</infCpl></infAdic>` : ''}
+    </infNFe>
+  </NFe>
+  ${chave ? `<protNFe versao="4.00"><infProt><chNFe>${chave}</chNFe></infProt></protNFe>` : ''}
+</nfeProc>`;
+
+  const blob = new Blob([xmlContent], { type: 'application/xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'NFe_' + String(o.nf || o.pedido || 'pedido').replace(/[^a-zA-Z0-9_-]/g, '_') + '.xml';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+async function ensurePdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((resolve) => {
+    const existing = document.querySelector('script[data-pdfjs="1"]');
+    if (existing) {
+      existing.addEventListener('load', resolve, { once: true });
+      existing.addEventListener('error', resolve, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    script.async = true;
+    script.dataset.pdfjs = '1';
+    script.onload = resolve;
+    script.onerror = resolve;
+    document.head.appendChild(script);
+  });
+  if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  return window.pdfjsLib || null;
+}
+
+async function handlePDFFileUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const pdfjs = await ensurePdfJs();
+    if (!pdfjs) {
+      alert('Não foi possível carregar o leitor de PDF (pdf.js). Verifique sua conexão com a internet.');
+      e.target.value = '';
+      return;
+    }
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+
+    const allLines = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const rowMap = [];
+      for (const it of tc.items) {
+        const str = String(it.str || '').trim();
+        if (!str) continue;
+        const x = it.transform ? it.transform[4] : 0;
+        const y = it.transform ? it.transform[5] : 0;
+        let row = rowMap.find(r => Math.abs(r.y - y) <= 3.5);
+        if (!row) {
+          row = { y, items: [] };
+          rowMap.push(row);
+        }
+        row.items.push({ x, str });
+      }
+      rowMap.sort((a, b) => b.y - a.y);
+      for (const r of rowMap) {
+        r.items.sort((a, b) => a.x - b.x);
+        const lineText = r.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+        if (lineText) allLines.push(lineText);
+      }
+    }
+
+    const fullText = allLines.join('\n');
+    if (!fullText.trim()) {
+      alert('Este PDF parece ser escaneado/imagem (sem texto selecionável). Use o XML ou preencha os campos manualmente.');
+      e.target.value = '';
+      return;
+    }
+
+    // Chave de 44 dígitos
+    const mChave = fullText.match(/(?:\d[\s\-]*){44}/);
+    if (mChave) {
+      const ch = cleanChaveNFe(mChave[0]);
+      if (ch.length === 44) {
+        document.getElementById('imp-chave').value = ch;
+        if (!document.getElementById('imp-nf').value.trim()) {
+          document.getElementById('imp-nf').value = formatNFeNumber(ch.slice(25, 34));
+        }
+      }
+    }
+
+    // Data de emissão
+    const mData = fullText.match(/\b(\d{2}\/\d{2}\/20\d{2})\b/);
+    if (mData) document.getElementById('imp-data').value = mData[1];
+
+    // Pedido / OC
+    const mPed = fullText.match(/(?:PEDIDO|ORDEM\s*DE\s*COMPRA|O\.?C\.?|EMPENHO)\s*[:#º°\-]?\s*([A-Z0-9\-\/]{3,})/i);
+    if (mPed && mPed[1]) document.getElementById('imp-ordem').value = mPed[1].trim();
+
+    // Valor Total da Nota
+    const mVal = fullText.match(/VALOR\s+TOTAL\s+DA\s+NOTA\s*:?\s*(?:R\$)?\s*([\d\.]+,\d{2})/i);
+    if (mVal && mVal[1]) document.getElementById('imp-valor').value = mVal[1];
+
+    // Seção DESTINATÁRIO / REMETENTE
+    let destStart = allLines.findIndex(l => /DESTINAT[ÁA]RIO\s*\/?\s*REMETENTE/i.test(l));
+    let destEnd = allLines.findIndex((l, i) => i > destStart && /(?:FATURA|DUPLICATA|C[ÁA]LCULO\s+DO\s+IMPOSTO|TRANSPORTADOR|DADOS\s+DOS\s+PRODUTOS)/i.test(l));
+    if (destStart >= 0 && destEnd === -1) destEnd = Math.min(allLines.length, destStart + 14);
+    const destLines = destStart >= 0 ? allLines.slice(destStart, destEnd) : [];
+    const destText = destLines.join('\n');
+
+    // CNPJ do Destinatário
+    let destCnpj = '';
+    const destCnpjs = destText.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g);
+    if (destCnpjs && destCnpjs.length > 0) {
+      destCnpj = destCnpjs[0];
+    } else {
+      const allCnpjs = fullText.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g);
+      if (allCnpjs && allCnpjs.length > 0) {
+        destCnpj = allCnpjs.length > 1 ? allCnpjs[1] : allCnpjs[0];
+      }
+    }
+    if (destCnpj) {
+      document.getElementById('imp-cnpj').value = destCnpj;
+    }
+
+    // Nome do Cliente / Razão Social
+    let destNome = '';
+    for (let i = 0; i < destLines.length; i++) {
+      const line = destLines[i];
+      if (/NOME\s*\/?\s*RAZ[ÃA]O\s+SOCIAL/i.test(line)) {
+        const after = line.replace(/.*NOME\s*\/?\s*RAZ[ÃA]O\s+SOCIAL\s*:?/i, '')
+          .replace(/(?:CNPJ|CPF|DATA\s+D[AE]\s+EMISS[ÃA]O).*/i, '').trim();
+        if (after && !/^(?:CNPJ|CPF|DATA)/i.test(after)) {
+          destNome = after;
+        } else if (i + 1 < destLines.length) {
+          destNome = destLines[i + 1]
+            .replace(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}.*/, '')
+            .replace(/\d{3}\.\d{3}\.\d{3}-\d{2}.*/, '')
+            .replace(/\b\d{2}\/\d{2}\/20\d{2}\b.*/, '')
+            .trim();
+        }
+        break;
+      }
+    }
+
+    // Endereço do Cliente
+    let destEndStr = '';
+    for (let i = 0; i < destLines.length; i++) {
+      const line = destLines[i];
+      if (/^ENDERE[ÇC]O/i.test(line) || /\bENDERE[ÇC]O\b/i.test(line)) {
+        const after = line.replace(/.*ENDERE[ÇC]O\s*:?/i, '')
+          .replace(/(?:BAIRRO|DISTRITO|CEP|DATA\s+D[AE]\s+SA[ÍI]DA).*/i, '').trim();
+        if (after && after.length > 4) {
+          destEndStr = after;
+        } else if (i + 1 < destLines.length) {
+          destEndStr = destLines[i + 1]
+            .replace(/\b\d{5}-\d{3}\b.*/, '')
+            .replace(/\b\d{2}\/\d{2}\/20\d{2}\b.*/, '')
+            .trim();
+        }
+        break;
+      }
+    }
+
+    // Se encontrou CNPJ mas não encontrou nome/endereço, tenta puxar da Lista de Clientes
+    if (destCnpj && typeof clientsList !== 'undefined' && Array.isArray(clientsList)) {
+      const cnpjDigits = destCnpj.replace(/\D/g, '');
+      const matched = clientsList.find(c => String(c.cnpj || '').replace(/\D/g, '') === cnpjDigits);
+      if (matched) {
+        if (!destNome && matched.nome) destNome = matched.nome;
+        if (!destEndStr && matched.endereco) destEndStr = matched.endereco;
+      }
+    }
+
+    if (destNome) document.getElementById('imp-cliente').value = destNome;
+    if (destEndStr) document.getElementById('imp-endereco').value = destEndStr;
+
+    // Extração de Produtos / Itens da seção DADOS DOS PRODUTOS / SERVIÇOS
+    const prodStart = allLines.findIndex(l => /DADOS\s+DOS\s+PRODUTOS/i.test(l));
+    let prodEnd = allLines.findIndex((l, i) => i > prodStart && /(?:C[ÁA]LCULO\s+DO\s+ISSQN|DADOS\s+ADICIONAIS|INFORMA[ÇC][ÕO]ES\s+COMPLEMENTARES|RESERVADO\s+AO\s+FISCO)/i.test(l));
+    if (prodStart >= 0 && prodEnd === -1) prodEnd = allLines.length;
+    const prodLines = prodStart >= 0 ? allLines.slice(prodStart + 1, prodEnd) : [];
+
+    const parsedItems = [];
+    for (const line of prodLines) {
+      // Ignora linhas de cabeçalho da tabela
+      if (/^(?:C[ÓO]DIGO|C[ÓO]D\.?\s*PROD|DESCRI[ÇC][ÃA]O|NCM\/?SH)/i.test(line)) continue;
+
+      // Padrão 1: COD DESC ... NCM(8) CST(3-4) CFOP(4) UN QTD VLR_UNIT VLR_TOTAL
+      const mStd = line.match(/^(\S+)\s+(.+?)\s+(\d{8})\s+(\d{3,4})\s+(\d{4})\s+([A-Z]{1,6})\s+([\d\.,]+)\s+([\d\.,]+)\s+([\d\.,]+)/i);
+      if (mStd) {
+        const cod = mStd[1].trim();
+        const desc = mStd[2].trim();
+        const un = mStd[6].trim().toUpperCase();
+        const qtd = mStd[7].trim();
+        const unit = mStd[8].trim();
+        parsedItems.push(`${cod} | ${desc} | ${un} | ${qtd} | ${unit}`);
+        continue;
+      }
+
+      // Padrão 2 (fallback flexível): ... UN QTD VLR_UNIT VLR_TOTAL
+      const mFlex = line.match(/^(\S+)\s+(.+?)\s+([A-Z]{1,5})\s+(\d{1,5}(?:[.,]\d{1,4})?)\s+(\d{1,3}(?:\.\d{3})*,\d{2,4})\s+(\d{1,3}(?:\.\d{3})*,\d{2})$/i);
+      if (mFlex) {
+        const cod = mFlex[1].trim();
+        const desc = mFlex[2].replace(/\s+\d{8}(?:\s+\d{3,4})?(?:\s+\d{4})?\s*$/, '').trim();
+        const un = mFlex[3].trim().toUpperCase();
+        const qtd = mFlex[4].trim();
+        const unit = mFlex[5].trim();
+        parsedItems.push(`${cod} | ${desc} | ${un} | ${qtd} | ${unit}`);
+      }
+    }
+
+    if (parsedItems.length > 0) {
+      document.getElementById('imp-raw').value = parsedItems.join('\n');
+    }
+
+    // Informações complementares
+    const infCpl = extractInfCplFromRaw(fullText);
+    if (infCpl) document.getElementById('imp-infcpl').value = infCpl;
+
+    document.getElementById('imp-status').value = 'Faturado';
+    alert(
+      'PDF DANFE lido!\n' +
+      '• Cliente: ' + (destNome || 'Não identificado') + '\n' +
+      '• Itens encontrados: ' + parsedItems.length + '\n\n' +
+      'Confira os campos preenchidos (Cliente, Endereço, Pedido, NF, Chave e Itens) antes de salvar.'
+    );
+  } catch (err) {
+    alert('Erro ao ler o PDF do DANFE. Verifique se o arquivo é um PDF válido.');
+  }
+  e.target.value = '';
+}
+
+function iniciarAnexoRomaneioAssinado(idx) {
+  pendingSignedIdx = idx;
+  const inp = document.getElementById('signed-romaneio-file');
+  if (inp) inp.click();
+}
+
+function handleSignedRomaneioUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file || pendingSignedIdx === null || !data[pendingSignedIdx]) {
+    e.target.value = '';
+    return;
+  }
+  const idx = pendingSignedIdx;
+  pendingSignedIdx = null;
+
+  const maxBytes = 1.5 * 1024 * 1024; // ~1.5 MB para não estourar localStorage / Supabase
+  const agora = new Date();
+  const dataHora = agora.toLocaleDateString('pt-BR') + ' ' + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+  if (file.size > maxBytes) {
+    const saveRefOnly = confirm(
+      'O arquivo "' + file.name + '" tem ' + (file.size / 1024 / 1024).toFixed(2) + ' MB (acima de 1,5 MB).\n\n' +
+      'Para não travar o localStorage nem a sincronização na nuvem:\n' +
+      '• OK = Registrar apenas o comprovante (nome do arquivo + data/hora) e marcar como Entregue.\n' +
+      '• Cancelar = Escolher um PDF/foto menor.'
+    );
+    if (saveRefOnly) {
+      data[idx].romaneioAssinadoNome = file.name;
+      data[idx].romaneioAssinadoDataHora = dataHora;
+      data[idx].romaneioAssinadoData = '';
+      data[idx].status = 'Entregue';
+      openSet.add(idx + '_' + data[idx].nf);
+      save();
+      render();
+    }
+    e.target.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    data[idx].romaneioAssinadoNome = file.name;
+    data[idx].romaneioAssinadoDataHora = dataHora;
+    data[idx].romaneioAssinadoData = String(evt.target.result || '');
+    data[idx].status = 'Entregue';
+    openSet.add(idx + '_' + data[idx].nf);
+    save();
+    render();
+    alert('Romaneio assinado anexado! O pedido foi marcado como Entregue.');
+    e.target.value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function excluirRomaneioAssinado(idx) {
+  const o = data[idx];
+  if (!o) return;
+  const nome = o.romaneioAssinadoNome || 'comprovante';
+  if (!confirm('Deseja excluir o romaneio assinado "' + nome + '"?')) return;
+  delete o.romaneioAssinadoNome;
+  delete o.romaneioAssinadoDataHora;
+  delete o.romaneioAssinadoData;
+  save();
+  render();
+}
+
+function abrirRomaneioAssinado(idx) {
+  const o = data[idx];
+  if (!o) return;
+  if (!o.romaneioAssinadoData) {
+    alert(
+      'Entrega confirmada pelo arquivo: ' + (o.romaneioAssinadoNome || 'Não especificado') + '\n' +
+      'Data/Hora: ' + (o.romaneioAssinadoDataHora || '-') + '\n\n' +
+      '(Apenas a referência foi salva porque o arquivo era grande.)'
+    );
+    return;
+  }
+  const win = window.open('', '_blank');
+  if (win) {
+    const isPdf = o.romaneioAssinadoData.startsWith('data:application/pdf');
+    win.document.write(
+      `<!DOCTYPE html><html lang="pt-BR"><head><title>Romaneio Assinado - ${o.pedido || ''}</title></head>` +
+      `<body style="margin:0;background:#1e293b;display:flex;justify-content:center;align-items:center;min-height:100vh;">` +
+      (isPdf
+        ? `<iframe src="${o.romaneioAssinadoData}" style="width:100%;height:100vh;border:none;"></iframe>`
+        : `<img src="${o.romaneioAssinadoData}" style="max-width:100%;max-height:100vh;object-fit:contain;">`) +
+      `</body></html>`
+    );
+    win.document.close();
+  } else {
+    const a = document.createElement('a');
+    a.href = o.romaneioAssinadoData;
+    a.download = o.romaneioAssinadoNome || 'romaneio_assinado';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  }
+}
+
+
+function parseNFeXMLString(xmlText) {
+  const parser = new DOMParser();
+  const xml = parser.parseFromString(xmlText, 'text/xml');
+  if (xml.querySelector('parsererror')) {
+    throw new Error('XML inválido ou corrompido.');
+  }
+  const findFirst = (parent, name) => {
+    const list = Array.from((parent || xml).getElementsByTagName('*'));
+    return list.find(el => el.localName === name || el.tagName === name);
+  };
+  const getAllByLocal = (parent, name) =>
+    Array.from((parent || xml).getElementsByTagName('*')).filter(el => el.localName === name || el.tagName === name);
+
+  const ide = findFirst(xml, 'ide');
+  const dest = findFirst(xml, 'dest');
+  const total = findFirst(xml, 'ICMSTot');
+  const compra = findFirst(xml, 'compra');
+  const infAdic = findFirst(xml, 'infAdic');
+  const scopeEl = infAdic || xml;
+
+  const nNFEl = ide ? findFirst(ide, 'nNF') : null;
+  const dhEmiEl = ide ? (findFirst(ide, 'dhEmi') || findFirst(ide, 'dEmi')) : null;
+  const xNomeDestEl = dest ? findFirst(dest, 'xNome') : null;
+  const cnpjDestEl = dest ? (findFirst(dest, 'CNPJ') || findFirst(dest, 'CPF')) : null;
+  const enderDestEl = dest ? findFirst(dest, 'enderDest') : null;
+  const vNFEl = total ? findFirst(total, 'vNF') : null;
+
+  const obsParts = [];
+  getAllByLocal(scopeEl, 'infCpl').forEach(el => {
+    const t = (el.textContent || '').trim();
+    if (t) obsParts.push(t);
+  });
+  getAllByLocal(scopeEl, 'obsCont').forEach(el => {
+    const xCampo = (el.getAttribute('xCampo') || '').trim();
+    const xTextoEl = findFirst(el, 'xTexto');
+    const txt = (xTextoEl ? xTextoEl.textContent : el.textContent || '').trim();
+    if (txt) obsParts.push((xCampo ? xCampo + ': ' : '') + txt);
+  });
+  getAllByLocal(scopeEl, 'infFisco').forEach(el => {
+    const t = (el.textContent || '').trim();
+    if (t) obsParts.push('Fisco: ' + t);
+  });
+  getAllByLocal(scopeEl, 'obsFisco').forEach(el => {
+    const xCampo = (el.getAttribute('xCampo') || '').trim();
+    const xTextoEl = findFirst(el, 'xTexto');
+    const txt = (xTextoEl ? xTextoEl.textContent : el.textContent || '').trim();
+    if (txt) obsParts.push((xCampo ? 'Fisco ' + xCampo + ': ' : 'Fisco: ') + txt);
+  });
+  const infCpl = Array.from(new Set(obsParts)).join('\n').trim();
+
+  let pedido = '';
+  const compraPedEl = compra ? findFirst(compra, 'xPed') : null;
+  if (compraPedEl && compraPedEl.textContent.trim()) {
+    pedido = compraPedEl.textContent.trim();
+  } else {
+    const detPedEl = findFirst(xml, 'xPed');
+    if (detPedEl && detPedEl.textContent.trim()) pedido = detPedEl.textContent.trim();
+  }
+  if (!pedido && infCpl) {
+    const pedMatch = infCpl.match(/(?:PEDIDO|ORDEM\s*DE\s*COMPRA|O\.?C\.?|EMPENHO|N[EÉ])\s*[:#º°\-]?\s*([A-Z0-9\-\/]+)/i);
+    if (pedMatch && pedMatch[1]) pedido = pedMatch[1].trim();
+  }
+
+  let chaveNFe = cleanChaveNFe(findFirst(xml, 'chNFe')?.textContent || '');
+  if (!chaveNFe) {
+    const infNFeEl = findFirst(xml, 'infNFe');
+    if (infNFeEl && infNFeEl.getAttribute('Id')) {
+      chaveNFe = cleanChaveNFe(infNFeEl.getAttribute('Id').replace(/^NFe/i, '').trim());
+    }
+  }
+
+  const itens = parseItemsFromText(xmlText);
+  let dataEmissao = new Date().toLocaleDateString('pt-BR');
+  if (dhEmiEl && dhEmiEl.textContent.trim()) {
+    const parts = dhEmiEl.textContent.trim().slice(0, 10).split('-');
+    if (parts.length === 3) dataEmissao = `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  const nf = (nNFEl && nNFEl.textContent.trim()) ? formatNFeNumber(nNFEl.textContent.trim()) : 'SEM NF';
+  const cliente = (xNomeDestEl && xNomeDestEl.textContent.trim()) ? xNomeDestEl.textContent.trim() : 'CLIENTE NÃO IDENTIFICADO';
+  const cnpj = (cnpjDestEl && cnpjDestEl.textContent.trim()) ? formatCnpjOrCpf(cnpjDestEl.textContent.trim()) : '';
+  const endereco = enderDestEl ? buildAddressFromXmlEnder(enderDestEl, findFirst) : '';
+  const calcTotal = +itens.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+  const valor = (vNFEl && vNFEl.textContent.trim()) ? parseNumBR(vNFEl.textContent.trim()) : calcTotal;
+
+  return {
+    nf,
+    data: dataEmissao,
+    pedido: pedido || nf,
+    cliente,
+    cnpj,
+    endereco,
+    valor,
+    status: 'Faturado',
+    chaveNFe,
+    infCpl,
+    itens
+  };
+}
+
+async function handleXMLBatchUpload(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+
+  let imported = 0;
+  let duplicates = 0;
+  let errors = 0;
+  const errorNames = [];
+
+  for (const file of files) {
+    try {
+      const xmlText = await file.text();
+      const parsed = parseNFeXMLString(xmlText);
+      const ch = cleanChaveNFe(parsed.chaveNFe);
+      const nfDigits = String(parsed.nf || '').replace(/\D/g, '');
+      const isDup = data.some(o => {
+        const oCh = cleanChaveNFe(o.chaveNFe);
+        const oNfDigits = String(o.nf || '').replace(/\D/g, '');
+        if (ch && oCh && ch === oCh) return true;
+        if (nfDigits && oNfDigits && nfDigits === oNfDigits && String(o.cliente || '').trim() === String(parsed.cliente || '').trim()) return true;
+        return false;
+      });
+      if (isDup) {
+        duplicates++;
+        continue;
+      }
+
+      data.unshift(parsed);
+      if (typeof upsertClients === 'function' && parsed.cliente) {
+        upsertClients([{ nome: parsed.cliente, cnpj: parsed.cnpj, endereco: parsed.endereco }]);
+      }
+      if (typeof upsertCatalogProducts === 'function' && parsed.itens && parsed.itens.length > 0) {
+        upsertCatalogProducts(parsed.itens);
+      }
+      imported++;
+    } catch (err) {
+      errors++;
+      errorNames.push(file.name);
+    }
+  }
+
+  openSet.clear();
+  save();
+  render();
+
+  let msg = `Importação em lote concluída!\n• Importados: ${imported}\n• Duplicados (ignorados): ${duplicates}\n• Erros: ${errors}`;
+  if (errorNames.length) msg += `\nArquivos com erro: ${errorNames.join(', ')}`;
+  alert(msg);
+}
+
 function initMainAppListeners() {
   document.getElementById('search')?.addEventListener('input', render);
   document.getElementById('status-filter')?.addEventListener('change', render);
+  document.getElementById('month-filter')?.addEventListener('change', render);
   document.getElementById('btn-open-modal')?.addEventListener('click', openModal);
+  document.getElementById('btn-batch-xml')?.addEventListener('click', () => document.getElementById('batch-xml-file')?.click());
+  document.getElementById('batch-xml-file')?.addEventListener('change', async (e) => {
+    await handleXMLBatchUpload(e.target.files);
+    e.target.value = '';
+  });
+
   document.getElementById('btn-cancel-modal')?.addEventListener('click', closeModal);
   document.getElementById('btn-save-order')?.addEventListener('click', importOrder);
   document.getElementById('btn-load-xml')?.addEventListener('click', () => document.getElementById('imp-xml-file')?.click());
   document.getElementById('imp-xml-file')?.addEventListener('change', handleXMLFileUpload);
+  document.getElementById('imp-raw')?.addEventListener('input', () => {
+    const parsedNow = parseItemsFromText(document.getElementById('imp-raw').value);
+    const totalNow = +parsedNow.reduce((acc, i) => acc + Number(i.total || 0), 0).toFixed(2);
+    const impValEl = document.getElementById('imp-valor');
+    if (impValEl && totalNow > 0) impValEl.value = fmtNumInput(totalNow);
+  });
+
+  document.getElementById('signed-romaneio-file')?.addEventListener('change', handleSignedRomaneioUpload);
 
   document.getElementById('btn-standalone-romaneio')?.addEventListener('click', openStandaloneRomaneio);
   document.getElementById('btn-cancel-avulso')?.addEventListener('click', closeStandaloneRomaneio);
@@ -4248,6 +5042,8 @@ function initMainAppListeners() {
   document.getElementById('btn-billing-report')?.addEventListener('click', gerarRelatorioFaturamento);
   document.getElementById('btn-new-month')?.addEventListener('click', startNewMonth);
   document.getElementById('btn-export')?.addEventListener('click', exportJSON);
+  document.getElementById('btn-backup-drive')?.addEventListener('click', backupToGoogleDrive);
+  document.getElementById('btn-send-email')?.addEventListener('click', sendBackupByEmail);
   document.getElementById('btn-import-json')?.addEventListener('click', () => document.getElementById('import-json-file')?.click());
   document.getElementById('import-json-file')?.addEventListener('change', handleJSONFileUpload);
   document.getElementById('btn-expand-all')?.addEventListener('click', () => toggleAll(true));
